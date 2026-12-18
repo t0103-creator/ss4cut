@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>찰칵! 학예제 네컷</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#29211f;background:#fff8e9 radial-gradient(#e7deca 1px,transparent 1.3px) 0 0/19px 19px;font:600 17px system-ui,"Malgun Gothic",sans-serif;word-break:keep-all}
+body,main{min-height:100vh;min-height:100dvh}main{display:flex;flex-direction:column;max-width:1320px;margin:auto;padding:3vh 5vw}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}header{font-size:21px;font-weight:1000;letter-spacing:-1px}header span{display:flex;align-items:center;gap:9px}footer{color:#73645d;font-size:14px;margin-top:15px}button{cursor:pointer;background:#fffdf5;color:inherit;border:2px solid #29211f;border-radius:18px;padding:12px 19px;font:800 17px system-ui;min-height:49px;box-shadow:0 3px #29211f;touch-action:manipulation}button:active{transform:translateY(3px);box-shadow:none}button:disabled{opacity:.45;cursor:default}
+.primary{background:#e73932;color:white;font-size:23px;min-height:70px;border-radius:23px;box-shadow:0 5px #29211f;width:100%;padding:14px 25px}
+section{flex:1;display:flex;align-items:center;justify-content:space-evenly;gap:4vw;padding:26px 0}
+[hidden]{display:none!important}h1,h2,p{margin:0}h1{font-size:clamp(68px,8.7vw,125px);line-height:1.04;font-weight:1000;-webkit-text-stroke:.035em;letter-spacing:-.085em;margin:20px 0}em{font-style:normal;color:#e73932}
+.tag{display:inline-block;transform:rotate(-4deg);background:#ffda58;border:2px solid;border-radius:40px;padding:7px 17px;font:900 14px Arial;letter-spacing:2px}
+p{color:#6a5750;line-height:1.6;margin-bottom:25px}#intro{width:min(42%,445px)}.print{position:relative;transform:rotate(6deg);width:min(39vw,53vh,475px);box-shadow:8px 11px 0 #30201b,0 0 0 3px #30201b}
+canvas{display:block;width:100%}.print:before{content:"";position:absolute;top:-4%;left:30%;width:40%;height:9%;background:repeating-linear-gradient(90deg,#efa6adbd 0 12px,#ffc6cbbd 12px 24px);transform:rotate(-12deg)}
+.star{position:absolute;color:#ffd544;-webkit-text-stroke:2px #30201b;font-size:clamp(55px,9vw,130px);bottom:-12%;left:-14%;transform:rotate(-18deg)}
+.panel{width:34%;display:grid;gap:20px}h2{font-size:clamp(23px,3vw,40px);letter-spacing:-.06em}.screen{position:relative;background:#29211f;width:min(60%,88vh);aspect-ratio:4/3;border-radius:25px;overflow:hidden;border:5px solid}
+video,#demo{width:100%;height:100%;object-fit:cover}#count{position:absolute;inset:0;display:grid;place-items:center;color:white;text-shadow:0 4px 15px #0009;font:bold 120px Arial}
+#shots{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}#shots button{aspect-ratio:4/3;padding:0;border-radius:10px;background-size:cover}
+#result{width:min(46vw,57vh);box-shadow:0 5px 22px #311a182a;border:2px solid}
+#colors button{border-radius:50%;width:50px;height:50px;padding:0}
+[aria-pressed=true]{outline:3px solid #29211f;outline-offset:4px}
+dialog{width:min(410px,92vw);border:3px solid;border-radius:24px;background:#fffaf0;color:inherit;padding:28px}dialog::backdrop{background:#24151299}input,select{width:100%;padding:12px;font:inherit;margin:6px 0 20px;border-radius:10px;border:2px solid}dialog button{margin-top:10px;width:100%}
+@media(max-aspect-ratio:1/1),(max-width:680px){
+section{flex-direction:column;gap:28px}#intro,.panel{width:min(100%,510px);text-align:center}.print{order:-1;width:min(59vw,31vh);margin:18px 0}h1{font-size:min(12vw,8vh);margin:12px 0}h1 br{display:none}p{font-size:15px;margin-bottom:15px}.screen{width:min(100%,66vh)}#result{width:min(78vw,42vh)}.panel{gap:15px}footer{font-size:12px}header{font-size:17px}button{font-size:15px;padding:10px 13px}}
+
+#gallery{width:min(60%,80vh);display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+#gallery button{aspect-ratio:4/3;background-size:cover;padding:5px;display:flex;align-items:end}
+#gallery span{background:#e73932;color:white;padding:4px 10px;border-radius:30px}
+#shots{grid-template-columns:repeat(3,1fr)}
+#result.strip{width:min(32vw,24vh)}
+#finish .panel{gap:13px;width:min(420px,44%)}
+#finish select{margin:0}
+#choose .panel{width:min(440px,48%);gap:14px}
+#choose canvas{width:min(27vw,22vh);box-shadow:5px 6px #29211f;border:2px solid}
+#choose canvas.square{width:min(44vw,44vh)}
+#upload{display:none}#camera .row{flex-wrap:wrap}
+#camera button,#finish .row button{font-size:16px;padding:11px}
+#camera #snap{font-size:21px}
+#camera #shots button{padding:0}
+#paper{display:none}
+@media(max-aspect-ratio:1/1),(max-width:680px){
+#gallery,#finish .panel,#choose .panel{width:min(100%,520px)}
+#result.strip,#choose canvas{width:min(30vw,15vh)}
+#camera .row{justify-content:center}
+#choose canvas.square{width:min(65vw,33vh)}}
+@media print{
+@page{size:2in 6in;margin:0}
+body,main{display:block;padding:0;margin:0;background:white;min-height:0}
+main,dialog{display:none!important}
+#paper{display:block;width:2in;height:6in}
+}
+</style>
+<main>
+<header><span><svg width="40" height="36" viewBox="0 0 42 36" fill="#f24b40" stroke="currentColor" stroke-width="2.5"><path d="M6 8H12L15 3H27L30 8H36Q40 8 40 13V29Q40 33 36 33H6Q2 33 2 29V13Q2 8 6 8Z"/><circle cx="21" cy="20" r="9" fill="#fff9e8"/><circle cx="21" cy="20" r="4"/><path d="M32 13h4"/></svg>찰칵! 포토부스</span><button id="settings">⚙ 설정</button><button hidden id="exit">처음으로</button></header>
+<section id="home"><div id="intro"><span class="tag">★ PHOTO BOOTH ★</span><h1>학예제<br> <em>네컷!</em></h1><p>친구들과 포즈를 준비하세요.<br>여섯 장을 찍고 베스트 네 컷을 골라요.</p><button class="primary row" id="start">촬영 시작하기 <span>→</span></button></div>
+<div class="print"><canvas id="sample" width="1200" height="1130" aria-label="토끼와 곰의 네 컷 사진 예시"></canvas><span class="star">★</span></div></section>
+<section id="choose" hidden><canvas id="preview"></canvas><div class="panel"><h2>프레임을 골라요</h2><div class="row"><button id="strip">세로 2×6인치</button><button id="grid">가로 2×2</button></div><div id="swatches" class="row"></div><button id="custom">내 프레임 추가 · PNG</button><input hidden type="file" accept="image/png" id="png"><button id="template">프레임 제작용 PNG 받기</button><small id="guide">세로 프레임은 1200 × 3600 투명 PNG를 사용해요.</small><button id="go" class="primary">카메라 열기 →</button><button id="load">사진 4~6장 불러오기</button><input type="file" multiple accept="image/*" id="upload"></div></section>
+<section id="pick" hidden><div id="gallery"></div><div class="panel"><h2 id="pickTitle"></h2><p>원하는 순서로 네 장을 눌러 주세요. 다시 누르면 선택이 풀려요.</p><button id="make" class="primary">네 컷 만들기</button><button id="allAgain">처음부터 다시 촬영</button></div></section>
+<section id="camera" hidden><div class="screen"><video muted autoplay playsinline></video><canvas hidden id="demo" width="800" height="600"></canvas><div id="count"></div></div><div class="panel"><h2 id="status" aria-live="polite"></h2><div id="shots"></div><div class="row"><button id="timer"></button><button id="flip">카메라 전환</button><button id="mirror">좌우 반전</button></div><button id="snap" class="primary"></button><small id="hint"></small></div></section>
+<section id="finish" hidden><canvas id="result" width="2400" height="2260"></canvas><div class="panel"><h2>네 컷 완성!</h2><div>프레임 색상</div><div class="row" id="colors"></div><select id="filter" aria-label="사진 필터"><option>원본</option><option>뽀샤시</option><option>흑백</option><option>따뜻하게</option></select><button class="primary" id="save">사진 저장</button><div class="row"><button id="share">공유 · 이메일</button><button id="print">인쇄</button><button id="reselect">다시 선택</button></div><div class="row"><button id="retry">다시 찍기</button><button id="done">완료 ✓</button></div><small id="notice" aria-live="polite"></small></div></section>
+<footer><span id="privacy">사진은 이 기기에서만 처리돼요.</span><span>✦　✦　✦</span></footer>
+</main><canvas id="paper" width="1200" height="3600"></canvas>
+<dialog id="options"><h2>부스 설정</h2><br><label>사진 하단 문구<input id="label" maxlength="20" value="학예제 네컷"></label><label>촬영 간격<select id="delay"><option value="3">3초</option><option value="5">5초</option><option value="10">10초</option></select></label><button id="apply" class="primary">적용하기</button><button id="tryout">카메라 없이 체험하기</button><button onclick="this.closest('dialog').close()">닫기</button></dialog>
+<dialog id="problem"><h2>카메라 연결 안내</h2><p id="reason"></p><button id="again">다시 연결</button><button id="back">처음으로</button></dialog>
+<dialog id="confirmExit"><h2>촬영을 끝낼까요?</h2><p>저장하지 않은 사진은 사라져요.</p><button id="clear">사진 지우고 종료</button><button onclick="this.closest('dialog').close()">계속하기</button></dialog>
+<script>
+const $=id=>document.getElementById(id), video=document.querySelector('video')
+const palette=['#fffdf6','#282328','#ffbdca','#a9d6ff','#ffdb57']
+let strip=true,mirror=true,chosen=[],overlay=null,uploaded=false;let defaultSeconds=3,photos=[], frame=0, title='학예제 네컷',seconds=3, facing='user',stream,testing=false,busy=false,selected=-1,token=0,idle,date
+function cartoon(canvas,n){
+ const c=canvas.getContext('2d'), ink='#35241e'
+ c.save();c.scale(canvas.width/800,canvas.height/600)
+ function oval(x,y,a,b,color,line=7,r=0){c.beginPath();c.ellipse(x,y,a,b,r,0,7);c.fillStyle=color;c.fill();if(line){c.strokeStyle=ink;c.lineWidth=line;c.stroke()}}
+ c.fillStyle=['#9bcfff','#ffc3ce','#ffd75a','#b9ddbc'][n];c.fillRect(0,0,800,600)
+ function friend(bear,x,y,r){
+ c.save();c.translate(x,y);c.rotate(r)
+ let fur=bear?'#bc7649':'#fffaf0'
+ oval(0,260,180,205,bear?'#446ccd':'#f65046')
+ for(let s of [-1,1]){
+ oval(s*119,bear?-125:-186,62,bear?62:144,fur,8,s*.21)
+ oval(s*119,bear?-125:-186,30,bear?30:102,bear?'#864528':'#ffc1c2',0,s*.21)}
+ oval(0,0,204,168,fur,8)
+ for(let s of [-1,1]){
+ oval(s*119,33,36,19,'#fa9585',0)
+ if(n===1||n===3&&s===1){c.beginPath();c.arc(s*74,-3,21,3.4,6);c.stroke()}else oval(s*74,-21,12,21,ink,0)}
+ if(bear)oval(0,34,63,50,'#ffe1b8',0)
+ oval(0,7,17,11,ink,0)
+ if(n===2)oval(0,54,23,26,ink,0)
+ else for(let s of [-1,1]){c.beginPath();c.arc(22*s,27,22,0,Math.PI);c.stroke()}
+ if(n===3||n===1)oval(bear?144:-144,150,56,73,fur,8,bear?.45:-.45)
+ c.restore()}
+ friend(n%2===1,196,365+(n===2?-60:20),n===1?-.25:.22)
+ friend(n%2===0,603,365+(n===3?-55:0),-.22)
+ c.fillStyle='#fff';c.font='bold 92px Arial';c.fillText('✦',40,126);c.fillText('✦',686,200)
+ c.fillStyle='#ee3936';c.fillText('♥',365,105);c.restore()
+}
+function compose(canvas,images,color,caption,stamp){
+ let c=canvas.getContext('2d');c.save();c.scale(canvas.width/1200,canvas.width/1200)
+ c.fillStyle=palette[color];c.fillRect(0,0,1200,1130)
+ images.forEach((im,i)=>c.drawImage(im,48+i%2*564,48+Math.floor(i/2)*429,540,405))
+ c.fillStyle=color===1?'white':'#29211f';c.font='900 62px system-ui';c.fillText(caption,48,1032,745)
+ c.font='bold 39px monospace';c.textAlign='right';c.fillText(stamp,1152,1024);c.restore()
+}
+const examples=Array.from({length:4},(_,i)=>{let a=document.createElement('canvas');a.width=800;a.height=600;cartoon(a,i);return a})
+compose($('sample'),examples,0,'찰칵! 학예제','★ ★ ★ ★')
+function page(id){
+ for(let el of document.querySelectorAll('section'))el.hidden=el.id!==id
+ $('settings').hidden=id!=='home';$('exit').hidden=id==='home'
+ $('privacy').textContent=id==='home'?'사진은 이 기기에서만 처리돼요.':'2분간 조작이 없으면 처음으로 돌아가요.'
+ touch()
+}
+function touch(){clearTimeout(idle);if($('home').hidden)idle=setTimeout(reset,120000)}
+document.addEventListener('pointerdown',touch);document.addEventListener('keydown',touch)
+function stop(){token++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null}
+function reset(){
+ stop();document.querySelectorAll('dialog[open]').forEach(d=>d.close())
+ photos=[];chosen=[];uploaded=false;overlay=null;mirror=true;$('gallery').replaceChildren();$('paper').width=1200;$('filter').selectedIndex=0;selected=-1;frame=0;facing='user';$('shots').replaceChildren()
+ $('result').width=2400;$('count').textContent='';$('notice').textContent='';page('home')
+}
+window.addEventListener('pagehide',reset)
+function controls(lock){
+ busy=lock;for(let id of ['timer','snap','flip','mirror'])$(id).disabled=lock
+ $('timer').textContent='◷ '+seconds+'초'
+ $('snap').textContent=selected>=0?(selected+1)+'번째 컷 촬영':'여섯 컷 연속 촬영'
+ $('shots').replaceChildren()
+ for(let i=0;i<6;i++){
+ let b=document.createElement('button');b.disabled=lock||photos.length!==6;b.textContent=photos[i]?'':i+1;b.setAttribute('aria-label',(i+1)+'번 다시 찍기')
+ if(photos[i]){let a=document.createElement('canvas');a.width=120;a.height=90;a.getContext('2d').drawImage(photos[i],0,0,120,90);b.style.backgroundImage='url('+a.toDataURL()+')'}
+ b.setAttribute('aria-pressed',i===selected);b.onclick=()=>{selected=i;controls(false);if(testing)cartoon($('demo'),i%4)};$('shots').append(b)
+ }
+ $('hint').textContent=(testing?'체험 모드 · ':'')+(selected>=0?'위 사진을 눌러 다시 찍을 컷을 선택하세요.':'첫 촬영 후 다음 컷이 자동으로 이어져요.')
+}
+function fail(msg){stop();$('reason').textContent=msg;if(!$('problem').open)$('problem').showModal()}
+async function openCamera(){
+ stop();const key=token;page('camera');$('gallery').replaceChildren();controls(true);$('count').textContent=''
+ $('status').textContent='카메라 준비 중…';video.hidden=testing;$('mirror').hidden=testing;$('demo').hidden=!testing;$('flip').hidden=testing
+ if(testing){$('mirror').hidden=true;cartoon($('demo'),Math.max(0,selected)%4)}
+ else{
+ if(!navigator.mediaDevices?.getUserMedia)return fail('HTTPS 주소를 Safari 또는 Chrome에서 열어 주세요.')
+ try{
+ let s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1440}}})
+ if(key!==token){s.getTracks().forEach(t=>t.stop());return}
+ stream=s;video.srcObject=s;await video.play();if(key!==token)return
+ let track=s.getVideoTracks()[0];facing=track.getSettings().facingMode||facing
+ mirror=facing==='user'; video.style.transform=mirror?'scaleX(-1)':'none'
+ track.onended=()=>{if(key===token)fail('카메라 연결이 끊겼어요. 다시 연결해 주세요.')}
+ }catch(e){if(key===token)fail(e.name==='NotAllowedError'?'브라우저의 사이트 설정에서 카메라를 허용한 뒤 다시 연결하세요.':'다른 카메라 앱을 닫고 다시 연결하세요.');return}
+ }
+ $('status').textContent=selected<0?'포즈를 준비해요!':'다시 찍을 컷 선택';controls(false)
+}
+function capture(i){
+ if(testing){cartoon($('demo'),i%4);return examples[i%4]}
+ if(!video.videoWidth||video.paused||stream.getVideoTracks()[0].muted)throw Error()
+ let a=document.createElement('canvas');a.width=1200;a.height=900
+ let c=a.getContext('2d'),w=video.videoWidth,h=video.videoHeight,k=Math.max(1200/w,900/h)
+ if(mirror){c.translate(1200,0);c.scale(-1,1)}
+ c.drawImage(video,(1200-w*k)/2,(900-h*k)/2,w*k,h*k);return a
+}
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+$('snap').onclick=async()=>{
+ if(busy)return
+ const key=token;controls(true)
+ if(selected<0)photos=[]
+ for(let i of selected<0?[0,1,2,3,4,5]:[selected]){
+ if(testing)cartoon($('demo'),i%4)
+ $('status').textContent=(i+1)+' / 6 컷'
+ for(let j=seconds;j;j--){
+ $('count').textContent=j;await wait(1000);while($('confirmExit').open&&key===token)await wait(150);if(key!==token)return
+ }
+ $('count').textContent=''
+ try{photos[i]=capture(i)}catch{fail('촬영이 중단됐어요. 카메라를 다시 연결하세요.');return}
+ $('count').animate?.([{background:'#fff'},{background:'transparent'}],350)
+ controls(true);await wait(550);if(key!==token)return
+ }
+ stop();date=new Date().toLocaleDateString('sv-SE').replaceAll('-','.')
+ if(selected<0)chosen=[];pick()
+}
+function render(){
+ draw($('result'),chosen.map(i=>photos[i]),$('filter').selectedIndex)
+ $('print').hidden=!strip;$('retry').hidden=uploaded
+ $('notice').textContent='완료를 누르면 부스에서 사진이 지워져요.'
+ Array.from($('colors').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===frame))
+ $('share').hidden=!navigator.canShare?.({files:[new File(['x'],'test.jpg',{type:'image/jpeg'})]})
+}
+palette.forEach((color,i)=>{
+ let b=document.createElement('button');b.style.background=color;b.setAttribute('aria-label',['크림','블랙','핑크','하늘','노랑'][i]);b.onclick=()=>{frame=i;render()};$('colors').append(b)
+})
+function exportPhoto(share){
+ let key=token
+ $('result').toBlob(async blob=>{
+ if(key!==token)return
+ if(!blob){$('notice').textContent='저장할 수 없어요. 다시 시도해 주세요.';return}
+ let file=new File([blob],'four-'+Date.now()+'.jpg',{type:'image/jpeg'})
+ if(share){
+ try{await navigator.share({files:[file]})}catch(e){if(key===token&&e.name!=='AbortError')$('notice').textContent='공유할 수 없어요. 사진 저장을 이용해 주세요.'}
+ }else{
+ let a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ $('notice').textContent='기기의 다운로드 폴더를 확인하세요. 저장한 파일은 완료 후에도 남아요.'
+ }
+ },'image/jpeg',.95)
+}
+$('save').onclick=()=>exportPhoto(false);$('share').onclick=()=>exportPhoto(true)
+$('retry').onclick=()=>{selected=0;openCamera()}
+$('exit').onclick=$('done').onclick=()=>photos.length?$('confirmExit').showModal():reset()
+$('clear').onclick=$('back').onclick=reset
+$('problem').oncancel=e=>{e.preventDefault();reset()}
+$('again').onclick=()=>{$('problem').close();openCamera()}
+$('flip').onclick=()=>{facing=facing==='user'?'environment':'user';openCamera()}
+$('timer').onclick=()=>{seconds=seconds===3?5:seconds===5?10:3;controls(false)}
+$('settings').onclick=()=>{$('delay').value=defaultSeconds;$('label').value=title;$('options').showModal()}
+function apply(){defaultSeconds=Number($('delay').value);title=$('label').value.trim()||'학예제 네컷';$('options').close()}
+$('apply').onclick=apply
+function start(mode){testing=mode;seconds=defaultSeconds;page('choose');preview()}
+$('start').onclick=()=>start(false)
+$('tryout').onclick=()=>{apply();start(true)}
+
+function draw(a,images,effect=0){
+ a.width=1200;a.height=strip?3600:1130;a.className=strip?'strip':'square'
+ const c=a.getContext('2d')
+ if(!strip)compose(a,images,frame,title,date)
+ else{
+ c.fillStyle=palette[frame];c.fillRect(0,0,1200,3600)
+ images.forEach((im,i)=>c.drawImage(im,60,60+840*i,1080,810))
+ c.fillStyle=frame===1?'white':'#29211f';c.font='900 70px system-ui';c.fillText(title,60,3523,758)
+ c.font='bold 43px monospace';c.textAlign='right';c.fillText(date,1140,3518)
+ }
+ if(effect)for(let i=0;i<4;i++){
+ let x=strip?60:48+i%2*564,y=strip?60+i*840:48+Math.floor(i/2)*429,w=strip?1080:540,h=strip?810:405
+ let data=c.getImageData(x,y,w,h),d=data.data
+ for(let j=0;j<d.length;j+=4){
+ if(effect===1){d[j]=d[j]*.91+37;d[j+1]=d[j+1]*.91+32;d[j+2]=d[j+2]*.91+35}
+ if(effect===2)d[j]=d[j+1]=d[j+2]=.299*d[j]+.587*d[j+1]+.114*d[j+2]
+ if(effect===3){d[j]+=18;d[j+1]+=6;d[j+2]-=13}
+ }
+ c.putImageData(data,x,y)
+ }
+ if(overlay){
+ c.drawImage(overlay,0,0,a.width,a.height)
+ c.fillStyle=frame===1?'white':'#29211f';c.font='900 60px system-ui';c.textAlign='left';c.fillText(title,60,strip?3523:1032,745)
+ c.font='bold 39px monospace';c.textAlign='right';c.fillText(date,1140,strip?3518:1024)
+ }
+}
+function preview(){
+ date=new Date().toLocaleDateString('sv-SE').replaceAll('-','.')
+ draw($('preview'),examples)
+ $('strip').setAttribute('aria-pressed',strip);$('grid').setAttribute('aria-pressed',!strip)
+ $('guide').textContent=overlay?'프레임 적용 중 · 색상을 누르면 해제됩니다.':'투명 PNG 규격 · 1200 × '+(strip?3600:1130)
+ $('go').textContent=testing?'체험 시작 →':'카메라 열기 →'
+ Array.from($('swatches').children).forEach((el,i)=>el.setAttribute('aria-pressed',i===frame))
+}
+Array.from($('colors').children).forEach((b,i)=>{
+ let a=b.cloneNode(true);a.style.borderRadius='50%';a.style.width='49px'
+ a.onclick=()=>{frame=i;overlay=null;preview()};$('swatches').append(a)
+})
+$('strip').onclick=()=>{strip=true;overlay=null;preview()}
+$('grid').onclick=()=>{strip=false;overlay=null;preview()}
+$('go').onclick=openCamera
+$('filter').onchange=render
+$('mirror').onclick=()=>{mirror=!mirror;video.style.transform=mirror?'scaleX(-1)':'none';if(testing)$('demo').style.transform=video.style.transform}
+$('print').onclick=()=>{$('paper').getContext('2d').drawImage($('result'),0,0);window.print()}
+function pick(){
+ page('pick');$('gallery').replaceChildren()
+ photos.forEach((photo,i)=>{
+ let b=document.createElement('button'),a=document.createElement('canvas');a.width=360;a.height=270
+ a.getContext('2d').drawImage(photo,0,0,360,270)
+ b.style.backgroundImage='url('+a.toDataURL('image/jpeg')+')'
+ let order=chosen.indexOf(i);b.setAttribute('aria-pressed',order>=0);b.setAttribute('aria-label',(i+1)+'번 사진')
+ if(order>=0)b.innerHTML='<span>'+(order+1)+'</span>'
+ b.onclick=()=>{if(order>=0)chosen.splice(order,1);else if(chosen.length<4)chosen.push(i);pick()}
+ $('gallery').append(b)
+ })
+ $('pickTitle').textContent=chosen.length+' / 4장 선택'
+ $('make').disabled=chosen.length!==4
+ $('allAgain').textContent=uploaded?'다른 사진 선택':'처음부터 다시 촬영'
+}
+$('make').onclick=()=>{page('finish');render()}
+$('reselect').onclick=pick
+$('allAgain').onclick=()=>{if(uploaded)return $('upload').click();selected=-1;photos=[];chosen=[];openCamera()}
+$('custom').onclick=()=>$('png').click()
+$('load').onclick=()=>$('upload').click()
+async function readImage(file){
+ const img=new Image();let url=URL.createObjectURL(file)
+ try{img.src=url;await img.decode();return img}finally{URL.revokeObjectURL(url)}
+}
+$('png').onchange=async e=>{
+ let key=++token,file=e.target.files[0];e.target.value=''
+ if(!file)return
+ try{let im=await readImage(file);if(key!==token)return
+ if(im.width!==1200||im.height!==(strip?3600:1130))throw Error()
+ overlay=im;preview()
+ }catch{if(key===token)$('guide').textContent='1200 × '+(strip?3600:1130)+' PNG를 선택해 주세요.'}
+}
+$('upload').onchange=async e=>{
+ let files=Array.from(e.target.files),key=++token;e.target.value=''
+ if(files.length<4||files.length>6)return alert('사진을 4~6장 선택해 주세요.')
+ try{
+ let batch=[]
+ for(let file of files){
+ let im=await readImage(file);if(key!==token)return
+ let a=document.createElement('canvas');a.width=1200;a.height=900
+ let k=Math.max(1200/im.width,900/im.height)
+ a.getContext('2d').drawImage(im,(1200-im.width*k)/2,(900-im.height*k)/2,im.width*k,im.height*k)
+ batch.push(a)
+ }
+ photos=batch;chosen=[];uploaded=true;pick()
+ }catch{if(key===token)alert('사진을 열 수 없어요. JPG나 PNG를 선택하세요.')}
+}
+
+$('template').onclick=()=>{
+ const a=document.createElement('canvas');a.width=1200;a.height=strip?3600:1130
+ const c=a.getContext('2d');c.fillStyle=palette[frame];c.fillRect(0,0,a.width,a.height)
+ for(let i=0;i<4;i++)if(strip)c.clearRect(60,60+i*840,1080,810);else c.clearRect(48+i%2*564,48+Math.floor(i/2)*429,540,405)
+ const link=document.createElement('a');link.href=a.toDataURL();link.download='frame-'+a.height+'.png';document.body.append(link);link.click();link.remove()
+}
+</script>
+</html>
