@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>SS4CUT 관리자</title>
+ <link rel="stylesheet" href="ui.css">
+ <script src="service-config.js" defer></script>
+ <script src="service.js" defer></script>
+ <script src="admin.js" defer></script>
+</head>
+<body>
+<main>
+ <header><span class="wordmark">ss4cut</span><a href="./">부스로 돌아가기</a></header>
+ <section class="admin-panel">
+  <h1>관리자</h1>
+  <form class="edit-group" id="login">
+   <label for="adminPassword">관리자 비밀번호</label>
+   <input id="adminPassword" type="password" autocomplete="current-password" maxlength="128" required>
+   <button class="primary">로그인</button>
+  </form>
+  <div class="admin-panel" id="controls" hidden>
+   <form class="edit-group" id="boothSettings">
+    <label for="caption">사진 하단 문구</label>
+    <input id="caption" maxlength="20" required>
+    <label for="delay">촬영 간격</label>
+    <select id="delay"><option value="3">3초</option><option value="5">5초</option><option value="10">10초</option></select>
+    <button class="primary">부스 설정 저장</button>
+   </form>
+   <div class="edit-group">
+    <strong>이메일 발송</strong>
+    <small>현재 탭에서 최대 8시간 사용할 이메일 전송 세션을 시작합니다.</small>
+    <button id="enableMail">이 탭의 이메일 발송 시작</button>
+    <button id="disableMail">이 탭의 이메일 발송 종료</button>
+   </div>
+   <button id="logout">관리자 로그아웃</button>
+  </div>
+  <p id="adminMessage" aria-live="polite"></p>
+ </section>
+</main>
+</body>
+</html>
