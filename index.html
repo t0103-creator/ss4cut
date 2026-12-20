@@ -57,8 +57,8 @@
    <button id="compare" aria-pressed="false">원본 보기</button>
   </fieldset>
   <div class="output-actions">
-   <button class="primary" id="save">사진 저장</button><button class="primary" id="print">CP1500 인쇄</button>
-   <button id="savePrint">인쇄용 JPG 저장</button><button id="email">이메일 전송</button><button id="share">기기에서 공유</button>
+   <button class="primary" id="save">사진 저장</button><button id="print">브라우저 인쇄</button>
+   <button class="primary" id="savePrint">RP-108 인쇄용 JPG 저장</button><button id="email">이메일 전송</button><button id="share">기기에서 공유</button>
    <small id="printNote"></small>
   </div>
   <div class="row"><button id="reselect">다시 선택</button><button id="retry">다시 찍기</button><button id="done">완료</button></div>
@@ -97,6 +97,8 @@
 <script src="retouch.js"></script>
 <script>
 const $=id=>document.getElementById(id), video=document.querySelector('video')
+const directPrint=location.origin==='http://127.0.0.1:18742'
+if(directPrint)$('print').textContent='RP-108 바로 인쇄'
 const fullscreenMode=matchMedia('(display-mode: fullscreen)')
 const installedMode=matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)')
 const shortcutLaunch=new URLSearchParams(location.search).getAll('fullscreen').includes('1')
@@ -529,7 +531,43 @@ function clearPrintSheet(){
  paper.classList.remove('ready')
  paper.getContext('2d').clearRect(0,0,paper.width,paper.height)
 }
-$('print').onclick=()=>window.print()
+async function printFromBooth(){
+ const button=$('print')
+ if(button.disabled||$('finish').hidden)return
+ const session=token
+ button.disabled=true
+ $('notice').textContent='CP1500 RP-108 인쇄를 준비하는 중…'
+ try{
+  const connection=await fetch('/rp108/session',{
+   headers:{'X-SS4CUT-Client':'booth'},cache:'no-store',signal:AbortSignal.timeout(5000)
+  })
+  if(!connection.ok)throw new Error('SS4CUT.exe를 다시 열어 인쇄 연결을 확인해 주세요.')
+  const {key}=await connection.json()
+  if(!key)throw new Error('SS4CUT.exe를 다시 열어 인쇄 연결을 확인해 주세요.')
+  if(session!==token||$('finish').hidden)return
+  const photo=await new Promise(resolve=>makePrintSheet().toBlob(resolve,'image/jpeg',.95))
+  if(!photo)throw new Error('인쇄할 사진을 만들 수 없어요.')
+  if(session!==token||$('finish').hidden)return
+  $('notice').textContent='CP1500에 RP-108 무테 인쇄를 요청하는 중…'
+  let response
+  try{
+   response=await fetch('/rp108/print',{
+    method:'POST',headers:{'Content-Type':'image/jpeg','X-SS4CUT-Print-Key':key},
+    body:photo,signal:AbortSignal.timeout(60000)
+   })
+  }catch{
+   throw new Error('인쇄 접수 여부를 확인할 수 없어요. 다시 누르기 전에 Windows 인쇄 대기열을 확인해 주세요.')
+  }
+  if(!response.ok)throw new Error(await response.text())
+  if(session===token)$('notice').textContent='CP1500에 RP-108 무테 인쇄 작업을 전달했어요.'
+ }catch(error){
+  if(session===token)$('notice').textContent=error instanceof TypeError?
+   '인쇄 연결을 열 수 없어요. SS4CUT.exe를 다시 실행해 주세요.':error.message
+ }finally{
+  button.disabled=false
+ }
+}
+$('print').onclick=directPrint?printFromBooth:()=>window.print()
 $('savePrint').onclick=()=>exportPhoto(false,true)
 window.addEventListener('beforeprint',()=>{if(!$('finish').hidden)makePrintSheet();else clearPrintSheet()})
 window.addEventListener('afterprint',clearPrintSheet)

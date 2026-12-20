@@ -5,7 +5,7 @@
 ## GitHub Pages에서 열기
 
 1. GitHub에서 전용 저장소를 만듭니다. GitHub Free 계정이라면 공개 저장소를 사용합니다. 학생 사진은 저장소에 올리지 마세요.
-2. 압축을 풀고 `index.html`, `ui.css`, `manifest.webmanifest`, `drive-config.js`, `retouch.js`, `admin.html`, `admin.js`, `service-config.js`, `service.js`, `booth-folder.js`, `frame-layouts.js`, `assets/`를 Pages 배포 폴더에 올립니다. `assets/`의 폴더 구조도 유지하고 기존 `drive-config.js`와 `service-config.js`의 설정을 보존합니다. `backend/`는 Cloudflare용 배포 파일입니다.
+2. 압축을 풀고 `index.html`, `ui.css`, `manifest.webmanifest`, `drive-config.js`, `retouch.js`, `admin.html`, `admin.js`, `service-config.js`, `service.js`, `booth-folder.js`, `frame-layouts.js`, `assets/`를 Pages 배포 폴더에 올립니다. 폴더 구조를 유지하고 기존 `drive-config.js`와 `service-config.js`의 설정을 보존합니다. `backend/`는 Cloudflare용 배포 파일입니다.
 3. 저장소 Settings → Pages → Build and deployment에서 Deploy from a branch를 고르고 main과 /(root)를 지정한 뒤 Save를 누릅니다.
 4. 배포가 끝나면 Pages의 Visit site로 HTTPS 주소를 확인합니다. 태블릿 Safari 또는 Chrome에서 이 주소를 열고 촬영 시작하기를 눌러 카메라를 허용합니다.
 
@@ -13,8 +13,8 @@
 
 ## 바로가기로 전체 화면 열기
 
-- **Windows 부스** · 압축을 푼 폴더에서 PowerShell로 `.\windows\Create-SS4CUT-Fullscreen-Shortcut.ps1`을 실행하고 부스 주소를 붙여넣습니다. 바탕화면의 **SS4CUT Fullscreen**을 열면 Chrome이 전체 화면으로 시작합니다. **F11**을 누르면 전체 화면을 나올 수 있습니다.
-- 이 Windows 바로가기는 부스용 Chrome 프로필을 사용합니다. 처음 사용할 때 이 프로필에서 Gmail에 로그인하면 다음 실행에도 로그인 상태를 사용할 수 있습니다.
+- **Windows 부스와 RP-108 직접 인쇄** · ZIP 전체를 풀고 `windows/SS4CUT.exe`를 열면 포토부스와 인쇄 연결이 함께 시작합니다. 자주 쓰려면 이 실행 파일의 바탕화면 바로가기를 만드세요. F11로 전체 화면을 나올 수 있고, Windows 알림 영역의 SS4CUT 아이콘에서 부스를 다시 열거나 종료할 수 있습니다.
+- **웹사이트 전체 화면 바로가기** · `.\windows\Create-SS4CUT-Fullscreen-Shortcut.ps1`에 공개 웹사이트 주소를 입력해 만들 수 있습니다. 이 방식에서는 브라우저의 일반 인쇄 창을 사용합니다.
 - **홈 화면 또는 설치한 웹 앱** · 부스 주소를 열고 브라우저의 **앱 설치** 또는 **홈 화면에 추가**를 사용한 뒤 생성된 아이콘을 엽니다. 기기가 웹 앱의 전체 화면 모드를 지원하면 바로 적용됩니다. 창 모드로 열린 경우 부스 상단에 **전체 화면** 버튼이 표시되면 눌러 전환합니다.
 
 [웹 앱 화면 모드 안내](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/display)
@@ -72,14 +72,17 @@
 
 [Google Picker 설정 안내](https://developers.google.com/workspace/drive/picker/guides/web-picker)
 
-## Canon SELPHY CP1500 인쇄
+## Canon SELPHY CP1500 RP-108 인쇄
 
-인쇄에는 **엽서(Postcard) 100 × 148 mm 용지**를 사용합니다. RP-108은 이 규격의 호환 용지입니다.
+RP-108은 CP1500의 P 카세트에 넣는 **엽서(Postcard) 100 × 148 mm** 용지입니다.
 
-- **네 컷 한 장** · 선택한 프레임과 사진 네 장을 용지 끝까지 채웁니다. 가로형은 사진이나 장식이 잘리지 않도록 완성본의 가로·세로 비율을 엽서에 맞춥니다.
-- **CP1500 인쇄** · 인쇄 창에서 SELPHY CP1500, Postcard, 무테(Borderless), 결과에 맞는 세로 또는 가로 방향을 선택합니다. 배율은 100% 또는 실제 크기를 선택하고, 여백 옵션이 보이면 없음으로 설정하고 머리글과 바닥글을 끕니다.
-- **인쇄용 JPG 저장** · 세로 1200 × 1776 또는 가로 1776 × 1200 JPEG를 받습니다. 파일에는 엽서 실측 크기에 맞는 120픽셀/cm가 기록됩니다. 브라우저에서 엽서 무테 옵션을 고를 수 없으면 저장한 JPG를 Canon SELPHY Photo Layout에서 열고 엽서와 무테를 선택합니다.
-- **사진 저장** · 앱에서 선택한 세로형 또는 2×2 프레임 그대로 JPEG를 받습니다.
+1. Windows 프린터 목록에 CP1500을 추가하고 P 카세트에 RP-108 용지를 넣습니다. CP1500이 여러 대이면 사용할 기기를 Windows 기본 프린터로 지정합니다.
+2. 압축을 푼 폴더에서 **`windows/SS4CUT.exe`**로 부스를 엽니다. 편집 화면의 **RP-108 바로 인쇄**를 누르면 별도 파일 저장 없이 CP1500 대기열에 한 장이 접수됩니다.
+3. 드라이버가 100 × 148 mm 무테를 허용하지 않으면 용지를 소비하기 전에 앱에 이유가 표시됩니다. Windows의 CP1500 인쇄 기본 설정에서 **Postcard(P)**와 **Borderless(무테)**를 확인합니다.
+
+직접 인쇄 부스 주소는 `http://127.0.0.1:18742`입니다. 기존 HTTPS 사이트와 브라우저 저장소가 별개라 관리자 PIN과 Drive 프레임 폴더 연결은 이 주소에서 한 번 설정합니다. Gmail은 같은 Chrome 프로필의 로그인 상태를 사용합니다.
+
+일반 웹사이트에서 인쇄할 때는 브라우저 인쇄 창에서 **CP1500 → Postcard(P) → Borderless(무테)**를 선택합니다. 모바일에서는 저장한 JPG를 Canon SELPHY Photo Layout에서 열어 같은 용지 규격을 선택합니다.
 
 [Canon CP1500 용지 사양](https://cam.start.canon/uk/P001/manual/html/UG-07_Reference_0070.html) · [Canon Windows 무테 인쇄 안내](https://cam.start.canon/en/P001/manual/html/UG-04_Print_PC_0050.html)
 
