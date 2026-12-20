@@ -53,6 +53,8 @@ function fillSettings(settings) {
  admin('caption').value = settings.caption
  admin('delay').value = settings.delay
  admin('allowLandscape').checked = settings.allowLandscape === true
+ admin('allowTryout').checked = settings.allowTryout === true
+ admin('allowPhotoUpload').checked = settings.allowPhotoUpload === true
 }
 
 function showLocalAdmin() {
@@ -216,6 +218,8 @@ admin('boothSettings').onsubmit = event => {
    caption: admin('caption').value.trim(),
    delay: Number(admin('delay').value),
    allowLandscape: admin('allowLandscape').checked,
+   allowTryout: admin('allowTryout').checked,
+   allowPhotoUpload: admin('allowPhotoUpload').checked,
   }
   if (!serviceUrl) await saveLocal(settings)
   else {

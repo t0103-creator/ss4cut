@@ -20,7 +20,7 @@
  </div>
 </header>
 <section id="home">
- <div id="intro"><h1>ss4cut</h1><p>여섯 장을 찍고 마음에 드는 네 컷을 골라요.</p><button class="primary" id="start">촬영 시작하기</button><button id="tryout">카메라 없이 체험하기</button></div>
+ <div id="intro"><h1>ss4cut</h1><p>여섯 장을 찍고 마음에 드는 네 컷을 골라요.</p><button class="primary" id="start">촬영 시작하기</button><button id="tryout" hidden disabled>카메라 없이 체험하기</button></div>
  <div class="print"><canvas id="sample" width="1200" height="1130" aria-label="토끼와 곰의 네 컷 사진 예시"></canvas></div>
 </section>
 <section id="choose" hidden>
@@ -29,7 +29,7 @@
   <button class="layout-card" id="strip" aria-pressed="true"><span class="layout-shape shape-strip" aria-hidden="true"><i></i><i></i><i></i><i></i></span>세로형 2×2</button>
    <button class="layout-card" id="grid" hidden disabled aria-pressed="false"><span class="layout-shape shape-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></span>가로형 2×2</button>
  </div>
- <div class="capture-actions"><button id="go" class="primary">카메라 열기</button><button id="load">사진 4~6장 불러오기</button><input type="file" multiple accept="image/*" id="upload"></div>
+  <div class="capture-actions"><button id="go" class="primary">카메라 열기</button><button id="load" hidden disabled>사진 4~6장 불러오기</button><input type="file" multiple accept="image/*" id="upload" disabled></div>
 </section>
 <section id="pick" hidden><div id="gallery"></div><div class="panel"><h2 id="pickTitle"></h2><p>원하는 순서로 네 장을 눌러 주세요. 다시 누르면 선택이 풀려요.</p><button id="make" class="primary">네 컷 만들기</button><button id="allAgain">처음부터 다시 촬영</button></div></section>
 <section id="camera" hidden><div class="screen"><video muted autoplay playsinline></video><canvas hidden id="demo" width="800" height="600"></canvas><div id="count"></div></div><div class="panel"><h2 id="status" aria-live="polite"></h2><div id="shots"></div><div class="row"><small id="timer"></small><button id="flip">카메라 전환</button><button id="mirror">좌우 반전</button></div><button id="snap" class="primary"></button><small id="hint"></small></div></section>
@@ -126,6 +126,7 @@ const importedFrameStyle={background:'#fffdf6',ink:'#29211f'}
 const defaultCaption='ss4cut'
 const captionFont='Montserrat, "Malgun Gothic", system-ui, sans-serif'
 let strip=true,allowLandscape=false,mirror=true,chosen=[],overlay=null,uploaded=false
+let allowTryout=false,allowPhotoUpload=false,settingsRequest
 let frameRequest=0,frameLabel='',driveFrameId='',catalogRequest=0,emailDraft=null
 let editorFolder=null
 const framePreviewUrls=[]
@@ -407,35 +408,42 @@ function start(mode){
  date=new Date().toLocaleDateString('sv-SE').replaceAll('-','.')
  page('choose');updateLayoutChoice()
 }
-async function startWithSettings(mode){
- allowLandscape=false
- if(!serviceUrl){
-  try{
-   const saved=readLocalBooth()?.settings
-   allowLandscape=saved?.allowLandscape===true
-   if(typeof saved?.caption==='string'&&saved.caption.trim()&&saved.caption.length<=20&&[3,5,10].includes(saved.delay)){
-    title=saved.caption;defaultSeconds=saved.delay
-   }
-  }catch{
-   // The booth can still use default settings when this browser blocks storage.
-  }
- }else{
-  $('start').disabled=$('tryout').disabled=true
-  try{
-   const saved=await readService('/settings',{timeout:5000})
-   allowLandscape=saved.allowLandscape===true
-   if(typeof saved.caption==='string'&&[3,5,10].includes(saved.delay)){
-    title=saved.caption;defaultSeconds=saved.delay
-   }
-  }catch{
-   // The last loaded booth settings remain usable without a connection.
-  }finally{$('start').disabled=$('tryout').disabled=false}
+async function loadBoothSettings(){
+ let saved
+ try{
+  saved=serviceUrl?await readService('/settings',{timeout:5000}):readLocalBooth()?.settings
+ }catch{
+  // Optional features require an explicit saved setting.
  }
+ if(typeof saved?.caption==='string'&&saved.caption.trim()&&saved.caption.length<=20&&[3,5,10].includes(saved.delay)){
+  title=saved.caption;defaultSeconds=saved.delay
+ }
+ allowLandscape=saved?.allowLandscape===true
+ allowTryout=saved?.allowTryout===true
+ allowPhotoUpload=saved?.allowPhotoUpload===true
  if(!allowLandscape)strip=true
- start(mode)
+ $('tryout').hidden=$('tryout').disabled=!allowTryout
+ $('load').hidden=$('load').disabled=$('upload').disabled=!allowPhotoUpload
+ updateLayoutChoice()
+}
+function refreshBoothSettings(){
+ if(!settingsRequest)settingsRequest=loadBoothSettings().finally(()=>{settingsRequest=null})
+ return settingsRequest
+}
+async function startWithSettings(mode){
+ if($('start').disabled)return
+ $('start').disabled=true
+ try{
+  await refreshBoothSettings()
+  if(!mode||allowTryout)start(mode)
+ }finally{$('start').disabled=false}
 }
 $('start').onclick=()=>startWithSettings(false)
 $('tryout').onclick=()=>startWithSettings(true)
+window.addEventListener('pageshow',refreshBoothSettings)
+window.addEventListener('storage',event=>{
+ if(!serviceUrl&&event.key===localBoothKey&&!$('home').hidden)refreshBoothSettings()
+})
 
 function photoSlot(i){return frameSlot(strip,i)}
 function activeFrameStyle(){return overlay?importedFrameStyle:defaultFrames[frame]}
@@ -598,9 +606,10 @@ $('make').onclick=()=>{
  })
 }
 $('reselect').onclick=pick
-$('allAgain').onclick=()=>{if(uploaded)return $('upload').click();selected=-1;photos=[];chosen=[];openCamera()}
+$('allAgain').onclick=()=>{if(uploaded)return openPhotoUpload();selected=-1;photos=[];chosen=[];openCamera()}
 $('custom').onclick=()=>$('png').click()
-$('load').onclick=()=>$('upload').click()
+function openPhotoUpload(){if(allowPhotoUpload)$('upload').click()}
+$('load').onclick=openPhotoUpload
 async function readImage(file){
  const img=new Image();let url=URL.createObjectURL(file)
  try{img.src=url;await img.decode();return img}finally{URL.revokeObjectURL(url)}
@@ -819,7 +828,9 @@ function closeDrivePicker(){
  picker?.dispose()
 }
 $('upload').onchange=async e=>{
- let files=Array.from(e.target.files),key=++token;e.target.value=''
+ const files=Array.from(e.target.files);e.target.value=''
+ if(!allowPhotoUpload)return
+ const key=++token
  if(files.length<4||files.length>6)return alert('사진을 4~6장 선택해 주세요.')
  try{
  let batch=[]
