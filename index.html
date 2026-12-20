@@ -35,12 +35,8 @@
  <div class="panel">
   <h2>네 컷 편집</h2>
   <fieldset class="edit-group"><legend>프레임</legend>
-   <div class="row" id="colors" role="group" aria-label="기본 프레임 색상"></div>
-   <div id="frameLibrary" hidden>
-    <label for="libraryFrames">Drive 프레임</label>
-    <div class="library-controls"><select id="libraryFrames"><option value="">프레임 선택</option></select><button id="refreshFrames">새로고침</button></div>
-    <small id="libraryStatus" aria-live="polite"></small>
-   </div>
+   <div id="frameCards" role="group" aria-label="기본 및 Google Drive 프레임"></div>
+   <div id="frameLibrary" class="row" hidden><small id="libraryStatus" aria-live="polite"></small><button id="refreshFrames">Drive 새로고침</button></div>
    <div class="frame-actions"><button id="drive">Google Drive에서 선택</button><button id="custom">기기에서 PNG 선택</button></div>
    <input hidden type="file" accept="image/png,.png" id="png">
    <small id="guide" aria-live="polite"></small>
@@ -88,7 +84,7 @@ const palette=['#fffdf6','#282328','#ffbdca','#a9d6ff','#ffdb57']
 const defaultCaption='ss4cut'
 const captionFont='Montserrat, "Malgun Gothic", system-ui, sans-serif'
 let strip=true,mirror=true,chosen=[],overlay=null,uploaded=false
-let frameRequest=0,frameLabel='',catalogRequest=0,emailDraft=null
+let frameRequest=0,frameLabel='',driveFrameId='',catalogRequest=0,emailDraft=null
 let defaultSeconds=3,photos=[],frame=0,title=defaultCaption,seconds=3,facing='user',stream,testing=false,busy=false,selected=-1,token=0,idle,date
 function cartoon(canvas,n){
  const c=canvas.getContext('2d'), ink='#35241e'
@@ -145,7 +141,7 @@ document.addEventListener('pointerdown',touch);document.addEventListener('keydow
 function stop(){token++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null}
 function reset(){
  stop();closeDrivePicker();document.querySelectorAll('dialog[open]').forEach(d=>d.close())
-  photos=[];chosen=[];uploaded=false;overlay=null;frameLabel='';mirror=true;$('gallery').replaceChildren();clearPrintSheet();selectRetouchPreset('natural');showComparison(false);$('originalResult').width=1;selected=-1;frame=0;facing='user';$('shots').replaceChildren()
+  photos=[];chosen=[];uploaded=false;overlay=null;frameLabel='';driveFrameId='';mirror=true;$('gallery').replaceChildren();clearPrintSheet();selectRetouchPreset('natural');showComparison(false);$('originalResult').width=1;selected=-1;frame=0;facing='user';$('shots').replaceChildren()
  $('result').width=2400;$('count').textContent='';$('notice').textContent='';page('home')
 }
 function controls(lock){
@@ -212,11 +208,31 @@ function render(){
  if(!$('originalResult').hidden)draw($('originalResult'),images)
   $('retry').hidden=uploaded
  $('notice').textContent='완료를 누르면 부스에서 사진이 지워져요.'
- Array.from($('colors').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===frame))
+ updateFrameCards()
  $('share').hidden=!navigator.canShare?.({files:[new File(['x'],'test.jpg',{type:'image/jpeg'})]})
 }
+function frameCard(label,preview,action){
+ const button=document.createElement('button')
+ button.type='button';button.className='frame-card';button.title=label
+ button.setAttribute('aria-pressed','false')
+ const name=document.createElement('span');name.textContent=label
+ button.append(preview,name);button.onclick=action
+ $('frameCards').append(button)
+ return button
+}
+function updateFrameCards(){
+ for(const card of $('frameCards').children){
+  const selected=overlay?Boolean(driveFrameId&&card.dataset.driveId===driveFrameId):card.dataset.palette===String(frame)
+  card.setAttribute('aria-pressed',selected)
+ }
+}
 palette.forEach((color,i)=>{
- let b=document.createElement('button');b.style.background=color;b.setAttribute('aria-label',['크림','블랙','핑크','하늘','노랑'][i]);b.onclick=()=>{frame=i;render()};$('colors').append(b)
+ const swatch=document.createElement('span')
+ swatch.className='frame-swatch';swatch.style.setProperty('--frame-color',color)
+ const button=frameCard(['크림','블랙','핑크','하늘','노랑'][i],swatch,()=>{
+  frame=i;removeSelectedFrame()
+ })
+ button.dataset.palette=i
 })
 function exportPhoto(share, paper=false){
  let key=token
@@ -244,8 +260,12 @@ function emailKioskToken(){
  catch{return null}
 }
 $('email').onclick=()=>{
- if(!serviceUrl||!emailKioskToken()){
-  $('notice').textContent='관리자 페이지에서 이 탭의 이메일 발송을 먼저 시작해 주세요.'
+ if(!serviceUrl){
+  $('notice').textContent='이메일 서버가 연결되지 않았어요. 첫 화면의 관리자에서 서버 주소를 연결해 주세요.'
+  return
+ }
+ if(!emailKioskToken()){
+  $('notice').textContent='관리자 → 이메일 발송에서 발신 주소를 저장하고 이 탭의 발송을 시작해 주세요.'
   return
  }
  emailDraft={requestId:crypto.randomUUID(),key:token,encoded:null,recipient:''}
@@ -485,52 +505,62 @@ function updateFrameStatus(){
 async function loadFrameLibrary(){
  if(!serviceUrl)return
  const key=++catalogRequest
- const select=$('libraryFrames')
  $('frameLibrary').hidden=false
- $('refreshFrames').disabled=select.disabled=true
- select.replaceChildren(new Option('프레임 선택',''))
+ $('refreshFrames').disabled=true
  $('libraryStatus').textContent='Drive 프레임을 찾는 중…'
  try{
   const {files}=await readService('/frames')
   if(key!==catalogRequest)return
-  const matches=files.filter(file=>!file.width||!file.height||
-   (file.width===1200&&(file.height===frameHeight()||(strip&&file.height===3600))))
-  for(const file of matches)select.add(new Option(file.name,file.id))
-  $('libraryStatus').textContent=matches.length?'프레임 '+matches.length+'개':'이 형태에 맞는 PNG가 없어요.'
+  const matches=files.filter(file=>{
+   if(file.width&&file.height)return file.width===1200&&(file.height===frameHeight()||(strip&&file.height===3600))
+   return strip?!/-grid\.png$/i.test(file.name):!/-strip\.png$/i.test(file.name)
+  })
+  $('frameCards').querySelectorAll('[data-drive-id]').forEach(card=>card.remove())
+  for(const file of matches){
+   const preview=document.createElement('span')
+   preview.className='frame-swatch drive-swatch'
+   if(file.thumbnail){
+    const image=document.createElement('img')
+    image.alt='';image.loading='lazy'
+    image.onerror=()=>image.remove()
+    image.src=serviceUrl+'/frames/'+encodeURIComponent(file.id)+'/thumbnail'
+    preview.append(image)
+   }
+   frameCard(file.name.replace(/\.png$/i,''),preview,()=>chooseLibraryFrame(file)).dataset.driveId=file.id
+  }
+  updateFrameCards()
+  $('libraryStatus').textContent=matches.length?'Drive 프레임 '+matches.length+'개':'이 형태에 맞는 Drive PNG가 없어요.'
  }catch(error){
   if(key===catalogRequest)$('libraryStatus').textContent=error.message
  }finally{
-  if(key===catalogRequest)$('refreshFrames').disabled=select.disabled=false
+  if(key===catalogRequest)$('refreshFrames').disabled=false
  }
 }
 $('refreshFrames').onclick=loadFrameLibrary
-$('libraryFrames').onchange=async event=>{
- const select=event.target
- if(!select.value||$('finish').hidden)return
- const id=select.value,name=select.selectedOptions[0].textContent
+async function chooseLibraryFrame(file){
+ if($('finish').hidden)return
  const key=++frameRequest
  $('guide').textContent='Drive 프레임을 불러오는 중…'
  try{
-  const response=await serviceRequest('/frames/'+encodeURIComponent(id))
-  await applyFrame(await response.blob(),key,name)
+  const response=await serviceRequest('/frames/'+encodeURIComponent(file.id))
+  await applyFrame(await response.blob(),key,file.name,file.id)
  }catch(error){
   if(isCurrentFrameRequest(key))$('guide').textContent=(error.message||'선택한 PNG의 크기를 확인해 주세요.')+' '+frameFormat()
- }finally{
-  if(isCurrentFrameRequest(key))select.value=''
  }
 }
 function isCurrentFrameRequest(key){return key===frameRequest&&!$('finish').hidden}
-async function applyFrame(file,key,name=file.name){
+async function applyFrame(file,key,name=file.name,id=''){
  const signature=new Uint8Array(await file.slice(0,8).arrayBuffer())
  if(signature.length!==8||![137,80,78,71,13,10,26,10].every((byte,i)=>signature[i]===byte))throw Error()
  const im=await readImage(file)
  if(!isCurrentFrameRequest(key))return
  if(im.naturalWidth!==1200||(im.naturalHeight!==frameHeight()&&!(strip&&im.naturalHeight===3600)))throw Error()
- overlay=im;frameLabel=name||'';updateFrameStatus();render()
+ overlay=im;frameLabel=name||'';driveFrameId=id;updateFrameStatus();render()
 }
-$('removeFrame').onclick=()=>{
- frameRequest++;overlay=null;frameLabel='';updateFrameStatus();render()
+function removeSelectedFrame(){
+ frameRequest++;overlay=null;frameLabel='';driveFrameId='';updateFrameStatus();render()
 }
+$('removeFrame').onclick=removeSelectedFrame
 $('png').onchange=async e=>{
  const file=e.target.files[0];e.target.value=''
  if(!file||$('finish').hidden)return

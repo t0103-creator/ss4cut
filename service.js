@@ -1,6 +1,12 @@
-const serviceUrl = typeof window.SS4CUT_API === 'string' ? window.SS4CUT_API.replace(/\/+$/, '') : ''
 const kioskTokenKey = 'ss4cut.email.kiosk'
 const localBoothKey = 'ss4cut.booth:' + new URL('./', location.href).pathname
+const localServiceKey = localBoothKey + ':server'
+const serviceUrl = (() => {
+ const configured = typeof window.SS4CUT_API === 'string' ? window.SS4CUT_API.trim().replace(/\/+$/, '') : ''
+ if (configured) return configured
+ try { return localStorage.getItem(localServiceKey) || '' }
+ catch { return '' }
+})()
 
 function readLocalBooth() {
  const value = localStorage.getItem(localBoothKey)

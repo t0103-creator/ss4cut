@@ -85,8 +85,13 @@ video, #demo { width: 100%; height: 100%; object-fit: cover; }
 .edit-group { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 10px 13px 13px; border: 1px solid var(--line); border-radius: 10px; }
 .edit-group legend { padding: 0 6px; font-weight: 750; }
 .frame-actions, .output-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-#colors { gap: 9px; }
-#colors button { width: 42px; min-height: 42px; border-radius: 50%; padding: 0; }
+#frameCards { display: grid; grid-template-columns: repeat(auto-fill,minmax(80px,1fr)); gap: 8px; max-height: 290px; overflow-y: auto; padding: 3px; }
+.frame-card { display: grid; grid-template-rows: 47px auto; gap: 5px; align-content: start; min-width: 0; padding: 5px; font-size: .78rem; }
+.frame-card > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frame-swatch { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: var(--frame-color,#343540); }
+.frame-swatch::before { content: ''; width: 22px; height: 27px; border: 1px solid #8d8f9b; border-radius: 2px; background: repeating-linear-gradient(#8d8f9b44 0 4px, transparent 4px 6px); }
+.frame-swatch img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #343540; }
+#refreshFrames { margin-left: auto; min-height: 35px; padding: 4px 9px; font-size: .8rem; }
 #guide, #notice { font-size: .83rem; }
 #frameHelp { color: var(--muted); display: flex; gap: 8px 14px; flex-wrap: wrap; font-size: .85rem; }
 #frameHelp button { min-height: 42px; background: transparent; }
@@ -96,7 +101,6 @@ video, #demo { width: 100%; height: 100%; object-fit: cover; }
 #compare { justify-self: start; }
 #printNote { grid-column: 1 / -1; }
 header a { color: var(--ink); font-size: .88rem; }
-.library-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-block: 5px; }
 .admin-panel { display: grid; gap: 15px; width: min(100%, 480px); margin-inline: auto; }
 .admin-panel h1 { font: 800 clamp(30px, 6vw, 50px)/1.1 system-ui, 'Malgun Gothic', sans-serif; }
 .admin-option { display: flex; align-items: center; gap: 8px; padding-block: 5px; }

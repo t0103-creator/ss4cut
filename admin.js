@@ -2,6 +2,7 @@ const admin = id => document.getElementById(id)
 let adminToken = ''
 let localProfile = null
 let unlockedPinHash = ''
+let savedDriveFolder = ''
 
 function revealControls(open) {
  admin('login').hidden = open
@@ -25,13 +26,71 @@ function showLocalAdmin() {
  admin('adminPassword').maxLength = 12
  admin('pinSetup').hidden = !first
  admin('newPin').required = admin('confirmPin').required = first
- admin('mailOption').hidden = true
+ admin('mailSettings').hidden = true
+ admin('driveSettings').hidden = true
+ admin('serverSetup').hidden = false
  admin('logout').hidden = first
  revealControls(first)
  if (first) {
   fillSettings({caption:'ss4cut',delay:3})
   admin('newPin').focus()
  }
+}
+
+function setDriveFolderControls(drive) {
+ const account=drive?.account
+ const folder=drive?.folder
+ savedDriveFolder=folder?.id||''
+ const select=admin('driveFolder')
+ select.replaceChildren(new Option('폴더 선택',''))
+ if(folder)select.add(new Option(folder.name||'현재 연결된 폴더',folder.id,true,true))
+ admin('driveFolderLink').value=''
+ admin('driveSettings').hidden=false
+ admin('driveFolder').disabled=admin('driveFolderLink').disabled=admin('refreshFolders').disabled=!account
+ admin('driveAccess').textContent=!drive
+  ? '폴더 선택을 사용하려면 Cloudflare Worker에 최신 worker.mjs를 배포해 주세요.'
+  : account
+  ? '프레임 폴더를 '+account+' 계정에 뷰어로 공유해 주세요. 선택한 폴더의 PNG는 부스에 표시됩니다.'
+  : 'Cloudflare Worker에 DRIVE_SERVICE_ACCOUNT_JSON을 등록하면 폴더를 선택할 수 있어요.'
+ admin('driveFolderStatus').textContent=folder?'현재 폴더 · '+(folder.name||folder.id):''
+}
+
+admin('refreshFolders').onclick=async event=>{
+ const button=event.currentTarget,select=admin('driveFolder'),status=admin('driveFolderStatus')
+ const token=adminToken
+ button.disabled=true
+ status.textContent='공유된 폴더를 찾는 중…'
+ try{
+  const {folders}=await readService('/admin/drive-folders',{token})
+  if(token!==adminToken)return
+  const previous=select.selectedOptions[0]
+  const oldId=previous.value
+  const oldName=previous.textContent
+  select.replaceChildren(new Option('폴더 선택',''))
+  for(const folder of folders)select.add(new Option(folder.name,folder.id))
+  if(oldId&&!folders.some(folder=>folder.id===oldId))select.add(new Option(oldName,oldId))
+  select.value=oldId
+  status.textContent=folders.length?'폴더를 고른 뒤 설정을 저장하세요.':'공유된 폴더가 없어요. 폴더 공유 권한을 확인해 주세요.'
+ }catch(error){
+  if(token===adminToken)status.textContent=error.message
+ }finally{
+  if(token===adminToken)button.disabled=false
+ }
+}
+admin('driveFolder').onchange=()=>{admin('driveFolderLink').value=''}
+
+function requestedDriveFolder(){
+ const link=admin('driveFolderLink').value.trim()
+ if(!link)return admin('driveFolder').value
+ if(/^[A-Za-z0-9_-]{8,160}$/.test(link))return link
+ try{
+  const url=new URL(link)
+  const id=url.pathname.match(/\/folders\/([A-Za-z0-9_-]{8,160})(?:\/|$)/)?.[1]
+  if(url.origin==='https://drive.google.com'&&id)return id
+ }catch{
+  // A malformed link should keep the current folder in place.
+ }
+ throw new Error('Google Drive 폴더 주소나 폴더 ID를 입력해 주세요.')
 }
 
 async function derivePinHash(pin,salt) {
@@ -104,6 +163,16 @@ admin('login').onsubmit = event => {
   const result = await readService('/admin/login', { method: 'POST', data: { password } })
   adminToken = result.token
   fillSettings(result.settings)
+  setDriveFolderControls(result.drive)
+  const {providerReady=false,sender=''}=result.mail||{}
+  admin('mailSettings').hidden=false
+  admin('mailSender').value=sender
+  admin('enableMail').disabled=!providerReady
+  admin('mailStatus').textContent=!result.mail
+   ? 'Cloudflare Worker를 ZIP의 최신 worker.mjs로 업데이트해 주세요.'
+   : providerReady
+    ? 'Resend에서 인증한 발신 주소를 입력해 주세요.'
+    : 'Cloudflare Worker에 RESEND_API_KEY를 Secret으로 등록하면 이메일 발송을 시작할 수 있어요.'
   admin('enableMail').checked = false
   admin('disableMail').hidden = !result.emailActive
   revealControls(true)
@@ -121,10 +190,29 @@ admin('boothSettings').onsubmit = event => {
   if (!serviceUrl) await saveLocal(settings)
   else {
    const data = {...settings,startEmail:admin('enableMail').checked}
+   const sender=admin('mailSender').value.trim()
+   if(sender)data.sender=sender
+   const folder=requestedDriveFolder()
+   if(folder&&folder!==savedDriveFolder)data.driveFolderId=folder
    const { kioskToken } = await readService('/admin/settings', { method: 'PUT', token: adminToken, data })
    if (kioskToken) sessionStorage.setItem(kioskTokenKey, kioskToken)
   }
   location.assign('./')
+ })
+}
+
+admin('serverSetup').onsubmit=event=>{
+ event.preventDefault()
+ runAdmin(event.submitter,async()=>{
+  if(serviceUrl||(readLocalBooth()&&!unlockedPinHash))throw new Error('관리자 PIN을 입력해 주세요.')
+  const address=new URL(admin('workerUrl').value.trim())
+  if(address.protocol!=='https:'||address.username||address.password||address.pathname!=='/'||address.search||address.hash){
+   throw new Error('Worker의 HTTPS 원본 주소만 입력해 주세요.')
+  }
+  const reply=await fetch(address.origin+'/connection',{cache:'no-store',signal:AbortSignal.timeout(10000)})
+  if(!reply.ok||(await reply.json()).app!=='SS4CUT')throw new Error('SS4CUT Worker 주소와 SITE_ORIGIN을 확인해 주세요.')
+  localStorage.setItem(localServiceKey,address.origin)
+  location.reload()
  })
 }
 

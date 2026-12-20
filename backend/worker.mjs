@@ -2,6 +2,7 @@ const encoder = new TextEncoder()
 const driveApi = 'https://www.googleapis.com/drive/v3/files'
 const tokenEndpoint = 'https://oauth2.googleapis.com/token'
 const fileIdPattern = /^[A-Za-z0-9_-]{8,160}$/
+const folderMime = 'application/vnd.google-apps.folder'
 const maxJpeg = 4_000_000
 let googleToken
 const databaseSetups = new WeakMap()
@@ -23,6 +24,8 @@ function prepareDatabase(db) {
    db.prepare(`CREATE TABLE IF NOT EXISTS limits (
     key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL
    )`),
+   db.prepare('CREATE TABLE IF NOT EXISTS mail_settings (id INTEGER PRIMARY KEY CHECK (id = 1), sender TEXT NOT NULL)'),
+   db.prepare('CREATE TABLE IF NOT EXISTS drive_settings (id INTEGER PRIMARY KEY CHECK (id = 1), folder_id TEXT NOT NULL, folder_name TEXT NOT NULL)'),
   ]).catch(error => { databaseSetups.delete(db); throw error })
   databaseSetups.set(db, setup)
  }
@@ -105,6 +108,29 @@ async function settings(env) {
  return env.DB.prepare('SELECT caption,delay FROM booth_settings WHERE id=1').first()
 }
 
+const emailAddress = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/
+
+async function mailSender(env) {
+ const row = await env.DB.prepare('SELECT sender FROM mail_settings WHERE id=1').first()
+ return row ? 'SS4CUT <' + row.sender + '>' : env.MAIL_FROM || ''
+}
+
+async function selectedDriveFolder(env) {
+ const row = await env.DB.prepare('SELECT folder_id AS id,folder_name AS name FROM drive_settings WHERE id=1').first()
+ if (row) return row
+ return fileIdPattern.test(env.DRIVE_FOLDER_ID || '') ? { id: env.DRIVE_FOLDER_ID, name: '' } : null
+}
+
+function driveAccount(env) {
+ try {
+  const account = JSON.parse(env.DRIVE_SERVICE_ACCOUNT_JSON || '{}')
+  if (typeof account.client_email === 'string' && typeof account.private_key === 'string') return account
+ } catch {
+  // Return an actionable setup error without exposing the credential.
+ }
+ return null
+}
+
 async function login(request, env) {
  if (!env.ADMIN_PASSWORD || env.ADMIN_PASSWORD.length < 16) throw new RequestError(503, '관리자 비밀번호를 서버에 설정해 주세요.')
  await takeLimit(env, 'login:' + (request.headers.get('cf-connecting-ip') || 'local'), 900, 8)
@@ -120,15 +146,20 @@ async function login(request, env) {
   env.DB.prepare('DELETE FROM limits WHERE expires<=?').bind(now()),
  ])
  const emailActive = await env.DB.prepare("SELECT 1 AS active FROM sessions WHERE role='kiosk' AND expires>? LIMIT 1").bind(now()).first()
- return json({ token: await newSession(env, 'admin', 1800), settings: await settings(env), emailActive: Boolean(emailActive) })
+ const from = await mailSender(env)
+ return json({
+  token: await newSession(env, 'admin', 1800), settings: await settings(env), emailActive: Boolean(emailActive),
+  mail: { providerReady: Boolean(env.RESEND_API_KEY), sender: from.match(/<([^<>]+)>$/)?.[1] || from },
+  drive: { account: driveAccount(env)?.client_email || '', folder: await selectedDriveFolder(env) },
+ })
 }
 
 async function googleAccess(env) {
- if (!env.DRIVE_SERVICE_ACCOUNT_JSON || !fileIdPattern.test(env.DRIVE_FOLDER_ID || '')) {
-  throw new RequestError(503, '관리자가 Google Drive 프레임 폴더를 설정해야 해요.')
+ const account = driveAccount(env)
+ if (!account) {
+  throw new RequestError(503, 'Cloudflare Worker의 Drive 서비스 계정 설정을 확인해 주세요.')
  }
- if (googleToken?.expires > now() + 60) return googleToken.value
- const account = JSON.parse(env.DRIVE_SERVICE_ACCOUNT_JSON)
+ if (googleToken?.email === account.client_email && googleToken.expires > now() + 60) return googleToken.value
  const pem = account.private_key.replace(/-----[^-]+-----|\s/g, '')
  const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), c => c.charCodeAt(0)),
   { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign'])
@@ -147,7 +178,7 @@ async function googleAccess(env) {
  })
  if (!response.ok) throw new RequestError(502, 'Google Drive 서비스 계정 연결을 확인해 주세요.')
  const token = await response.json()
- googleToken = { expires: now() + token.expires_in, value: token.access_token }
+ googleToken = { email: account.client_email, expires: now() + token.expires_in, value: token.access_token }
  return googleToken.value
 }
 
@@ -160,33 +191,67 @@ async function driveFetch(env, path, parameters) {
  return reply
 }
 
-async function catalog(env) {
+async function listDriveFiles(env, query, fields) {
  const files = []
  let pageToken = ''
- // Bound the work per request. The UI shows at most 500 files from this folder.
+ // Bound the work per request to 500 entries.
  for (let page = 0; page < 5; page++) {
   const data = await (await driveFetch(env, '', {
-   q: "'" + env.DRIVE_FOLDER_ID + "' in parents and trashed=false and mimeType='image/png'",
-   fields: 'nextPageToken,files(id,name,imageMediaMetadata(width,height))',
+   q: query, fields: 'nextPageToken,files(' + fields + ')',
    pageSize: '100', orderBy: 'name_natural', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true',
    ...(pageToken ? { pageToken } : {}),
   })).json()
-  for (const file of data.files || []) {
-   files.push({ id: file.id, name: file.name, width: file.imageMediaMetadata?.width, height: file.imageMediaMetadata?.height })
-  }
+  files.push(...(data.files || []))
   pageToken = data.nextPageToken
   if (!pageToken) break
  }
- return json({ files })
+ return files
 }
 
-async function frame(env, id) {
- if (!fileIdPattern.test(id)) throw new RequestError(404, '프레임을 찾을 수 없어요.')
- const meta = await (await driveFetch(env, '/' + id, {
-  fields: 'parents,mimeType,trashed,size', supportsAllDrives: 'true',
+async function catalog(env) {
+ const folder = await selectedDriveFolder(env)
+ if (!folder) throw new RequestError(503, '관리자에서 Google Drive 프레임 폴더를 선택해 주세요.')
+ const files = await listDriveFiles(env, "'" + folder.id + "' in parents and trashed=false and mimeType='image/png'",
+  'id,name,hasThumbnail,imageMediaMetadata(width,height)')
+ return json({ files: files.map(file => ({
+  id: file.id, name: file.name, thumbnail: file.hasThumbnail,
+  width: file.imageMediaMetadata?.width, height: file.imageMediaMetadata?.height,
+ })) })
+}
+
+async function validateDriveFolder(env, id) {
+ if (typeof id !== 'string' || !fileIdPattern.test(id)) throw new RequestError(400, 'Google Drive 폴더 링크나 ID를 확인해 주세요.')
+ const folder = await (await driveFetch(env, '/' + id, {
+  fields: 'id,name,mimeType,trashed,capabilities(canListChildren)', supportsAllDrives: 'true',
  })).json()
- if (meta.trashed || meta.mimeType !== 'image/png' || !meta.parents?.includes(env.DRIVE_FOLDER_ID)) {
+ if (folder.mimeType !== folderMime || folder.trashed || !folder.capabilities?.canListChildren) {
+  throw new RequestError(400, '서비스 계정에 뷰어로 공유된 Drive 폴더를 선택해 주세요.')
+ }
+ return folder
+}
+
+async function frame(env, id, thumbnail = false) {
+ if (!fileIdPattern.test(id)) throw new RequestError(404, '프레임을 찾을 수 없어요.')
+ const folder = await selectedDriveFolder(env)
+ if (!folder) throw new RequestError(404, '프레임을 찾을 수 없어요.')
+ const meta = await (await driveFetch(env, '/' + id, {
+  fields: thumbnail ? 'parents,mimeType,trashed,thumbnailLink' : 'parents,mimeType,trashed,size', supportsAllDrives: 'true',
+ })).json()
+ if (meta.trashed || meta.mimeType !== 'image/png' || !meta.parents?.includes(folder.id)) {
   throw new RequestError(404, '프레임을 찾을 수 없어요.')
+ }
+ if (thumbnail) {
+  const missing = () => new RequestError(404, '프레임 미리보기가 없어요.')
+  if (!meta.thumbnailLink) throw missing()
+  const url = new URL(meta.thumbnailLink)
+  if (url.protocol !== 'https:' || url.username || url.password ||
+   !/^(?:[a-z0-9-]+\.)+googleusercontent\.com$/i.test(url.hostname)) throw missing()
+  const reply = await fetch(url, {
+   headers: { Authorization: 'Bearer ' + await googleAccess(env) }, redirect: 'error',
+  })
+  const type = reply.headers.get('content-type')
+  if (!reply.ok || !/^image\/(jpeg|png|webp)$/i.test(type || '')) throw missing()
+  return new Response(reply.body, { headers: { 'Content-Type': type } })
  }
  if (Number(meta.size) > 12_000_000) throw new RequestError(413, '프레임은 12MB 이하 PNG를 사용해 주세요.')
  const result = await driveFetch(env, '/' + id, { alt: 'media', supportsAllDrives: 'true' })
@@ -195,10 +260,11 @@ async function frame(env, id) {
 
 async function emailPhoto(request, env) {
  const session = await requireSession(request, env, 'kiosk')
- if (!env.RESEND_API_KEY || !env.MAIL_FROM) throw new RequestError(503, '관리자가 이메일 발신 설정을 등록해야 해요.')
+ const sender=await mailSender(env)
+ if (!env.RESEND_API_KEY || !sender) throw new RequestError(503, '관리자 화면에서 발신 이메일 상태를 확인해 주세요.')
  const { to, jpg, requestId } = await readJson(request, Math.ceil(maxJpeg * 4 / 3) + 1024)
  const recipient = typeof to === 'string' ? to.trim() : ''
- if (recipient.length > 254 || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(recipient) ||
+ if (recipient.length > 254 || !emailAddress.test(recipient) ||
   typeof requestId !== 'string' || !/^[0-9a-f-]{36}$/.test(requestId) ||
   typeof jpg !== 'string' || !jpg.startsWith('/9j/') || jpg.length > Math.ceil(maxJpeg * 4 / 3) ||
   jpg.length % 4 !== 0 || !/^[A-Za-z0-9+/]+=*$/.test(jpg)) {
@@ -214,7 +280,7 @@ async function emailPhoto(request, env) {
    'Idempotency-Key': 'ss4cut/' + session + '/' + requestId,
   },
   body: JSON.stringify({
-   from: env.MAIL_FROM, to: [recipient], subject: 'SS4CUT 네 컷 사진',
+   from: sender, to: [recipient], subject: 'SS4CUT 네 컷 사진',
    text: 'SS4CUT에서 찍은 네 컷 사진을 첨부했습니다.',
    attachments: [{ filename: 'ss4cut.jpg', content: jpg, content_type: 'image/jpeg' }],
   }),
@@ -227,10 +293,17 @@ async function route(request, env) {
  const path = new URL(request.url).pathname
  const action = request.method + ' ' + path
  switch (action) {
+  case 'GET /connection': return json({ app: 'SS4CUT' })
   case 'GET /settings': return json(await settings(env))
   case 'GET /frames': return catalog(env)
   case 'POST /email': return emailPhoto(request, env)
   case 'POST /admin/login': return login(request, env)
+  case 'GET /admin/drive-folders': {
+   await requireSession(request, env, 'admin')
+   const folders = await listDriveFiles(env, "trashed=false and mimeType='" + folderMime + "'", 'id,name,capabilities(canListChildren)')
+   return json({ folders: folders.filter(folder => fileIdPattern.test(folder.id) && folder.capabilities?.canListChildren)
+    .map(({ id, name }) => ({ id, name })) })
+  }
   case 'POST /admin/logout': {
    const token = await requireSession(request, env, 'admin')
    await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(token).run()
@@ -238,33 +311,46 @@ async function route(request, env) {
   }
   case 'PUT /admin/settings': {
    await requireSession(request, env, 'admin')
-   const { caption, delay, startEmail = false } = await readJson(request, 1024)
+   const { caption, delay, startEmail = false, sender, driveFolderId } = await readJson(request, 1024)
    if (typeof caption !== 'string' || !caption.trim() || caption.trim().length > 20 || ![3, 5, 10].includes(delay) ||
     typeof startEmail !== 'boolean') {
     throw new RequestError(400, '문구와 촬영 간격을 확인해 주세요.')
    }
+   if (sender !== undefined && (typeof sender !== 'string' || sender.length > 254 || !emailAddress.test(sender))) {
+    throw new RequestError(400, '인증한 발신 이메일 주소를 입력해 주세요.')
+   }
    const update = env.DB.prepare('UPDATE booth_settings SET caption=?,delay=? WHERE id=1').bind(caption.trim(), delay)
+   const updates=[update]
+   if(sender)updates.push(env.DB.prepare('INSERT INTO mail_settings VALUES(1,?) ON CONFLICT(id) DO UPDATE SET sender=excluded.sender').bind(sender))
+   if (driveFolderId !== undefined) {
+    const folder = await validateDriveFolder(env, driveFolderId)
+    updates.push(env.DB.prepare('INSERT INTO drive_settings VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET folder_id=excluded.folder_id,folder_name=excluded.folder_name')
+     .bind(folder.id,folder.name))
+   }
    if (startEmail) {
-    if (!env.RESEND_API_KEY || !env.MAIL_FROM) throw new RequestError(503, '이메일 발신 설정이 필요해요. 체크를 풀면 부스 설정만 저장할 수 있어요.')
+    if (!env.RESEND_API_KEY || !(sender || await mailSender(env))) throw new RequestError(503, 'Resend 설정과 발신 이메일을 확인해 주세요.')
     const { token, insert } = await prepareSession(env, 'kiosk', 28800)
-    await env.DB.batch([update, env.DB.prepare("DELETE FROM sessions WHERE role='kiosk'"), insert])
+    await env.DB.batch([...updates, env.DB.prepare("DELETE FROM sessions WHERE role='kiosk'"), insert])
     return json({ ok: true, kioskToken: token })
    }
-   await update.run()
+   await env.DB.batch(updates)
    return json({ ok: true })
   }
   case 'POST /admin/kiosk':
   case 'DELETE /admin/kiosk': {
    await requireSession(request, env, 'admin')
    if (action.startsWith('POST')) {
-    if (!env.RESEND_API_KEY || !env.MAIL_FROM) throw new RequestError(503, '이메일 발신 설정을 먼저 등록해 주세요.')
+    if (!env.RESEND_API_KEY || !await mailSender(env)) throw new RequestError(503, '이메일 발신 설정을 먼저 등록해 주세요.')
     return json({ token: await newSession(env, 'kiosk', 28800) })
    }
    await env.DB.prepare("DELETE FROM sessions WHERE role='kiosk'").run()
    return json({ ok: true })
   }
   default:
-   if (request.method === 'GET' && path.startsWith('/frames/')) return frame(env, path.slice(8))
+   if(request.method==='GET'&&path.startsWith('/frames/')){
+    const [id,part,...extra]=path.slice(8).split('/')
+    if(!extra.length&&(!part||part==='thumbnail'))return frame(env,id,part==='thumbnail')
+   }
    throw new RequestError(404, '요청한 기능을 찾을 수 없어요.')
  }
 }
