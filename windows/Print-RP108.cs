@@ -9,7 +9,6 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Forms = System.Windows.Forms;
 using Gdi = System.Drawing;
 using GdiImaging = System.Drawing.Imaging;
 
@@ -19,48 +18,6 @@ internal static class PrintRp108
     private const double Width = 100 * DipPerMm;
     private const double Height = 148 * DipPerMm;
     private const double Tolerance = 0.8 * DipPerMm;
-    private const string Title = "SS4CUT RP-108 인쇄";
-
-    [STAThread]
-    private static void Main(string[] args)
-    {
-        try
-        {
-            string jpg = args.Length == 0 ? ChooseFile() : args[0];
-            if (jpg == null) return;
-            BitmapSource photo = ReadPostcard(jpg);
-            using (var server = new LocalPrintServer())
-            {
-                var printers = GetPrinters(server);
-                PrintQueue printer = ChoosePrinter(printers);
-                if (printer == null) return;
-                Submit(printer, photo);
-                Forms.MessageBox.Show("RP-108 무테 인쇄 작업을 프린터에 전달했습니다.", Title);
-            }
-        }
-        catch (Exception error)
-        {
-            Forms.MessageBox.Show(error.Message, Title, Forms.MessageBoxButtons.OK, Forms.MessageBoxIcon.Warning);
-            Environment.ExitCode = 1;
-        }
-    }
-
-    private static string ChooseFile()
-    {
-        using (var picker = new Forms.OpenFileDialog())
-        {
-            picker.Title = "포토부스에서 저장한 RP-108 인쇄용 JPG 선택";
-            picker.Filter = "인쇄용 JPG (*.jpg;*.jpeg)|*.jpg;*.jpeg";
-            picker.InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-            return picker.ShowDialog() == Forms.DialogResult.OK ? picker.FileName : null;
-        }
-    }
-
-    private static BitmapSource ReadPostcard(string path)
-    {
-        using (var stream = File.OpenRead(path))
-            return ReadPostcard(stream);
-    }
 
     private static BitmapSource ReadPostcard(Stream stream)
     {
@@ -132,23 +89,6 @@ internal static class PrintRp108
     private static bool IsSelphyName(string name)
     {
         return Regex.IsMatch(name ?? "", @"(^|[^A-Z0-9])CP[ _-]*1500([^A-Z0-9]|$)", RegexOptions.IgnoreCase);
-    }
-
-    private static PrintQueue ChoosePrinter(PrintQueue[] printers)
-    {
-        if (printers.Length == 1) return printers[0];
-        using (var dialog = new Forms.Form { Text = Title, Width = 425, Height = 150, StartPosition = Forms.FormStartPosition.CenterScreen })
-        {
-            var choices = new Forms.ComboBox { Left = 16, Top = 14, Width = 370, DropDownStyle = Forms.ComboBoxStyle.DropDownList };
-            choices.Items.AddRange(printers.Select(printer => printer.FullName).Cast<object>().ToArray());
-            choices.SelectedIndex = 0;
-            var print = new Forms.Button { Left = 216, Top = 55, Width = 82, Text = "인쇄", DialogResult = Forms.DialogResult.OK };
-            var cancel = new Forms.Button { Left = 304, Top = 55, Width = 82, Text = "취소", DialogResult = Forms.DialogResult.Cancel };
-            dialog.Controls.AddRange(new Forms.Control[] { choices, print, cancel });
-            dialog.AcceptButton = print;
-            dialog.CancelButton = cancel;
-            return dialog.ShowDialog() == Forms.DialogResult.OK ? printers[choices.SelectedIndex] : null;
-        }
     }
 
     private static bool IsPostcard(double? width, double? height)
