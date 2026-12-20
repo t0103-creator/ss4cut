@@ -52,6 +52,7 @@ admin('forgetBoothFolder').onclick=event=>runAdmin(event.currentTarget,async()=>
 function fillSettings(settings) {
  admin('caption').value = settings.caption
  admin('delay').value = settings.delay
+ admin('allowLandscape').checked = settings.allowLandscape === true
 }
 
 function showLocalAdmin() {
@@ -214,6 +215,7 @@ admin('boothSettings').onsubmit = event => {
   const settings = {
    caption: admin('caption').value.trim(),
    delay: Number(admin('delay').value),
+   allowLandscape: admin('allowLandscape').checked,
   }
   if (!serviceUrl) await saveLocal(settings)
   else {

@@ -17,6 +17,7 @@ function prepareDatabase(db) {
     delay INTEGER NOT NULL CHECK (delay IN (3, 5, 10))
    )`),
    db.prepare("INSERT OR IGNORE INTO booth_settings VALUES (1, 'ss4cut', 3)"),
+   db.prepare('CREATE TABLE IF NOT EXISTS layout_settings (id INTEGER PRIMARY KEY CHECK (id = 1), allow_landscape INTEGER NOT NULL CHECK (allow_landscape IN (0, 1)))'),
    db.prepare(`CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('admin', 'kiosk')),
     expires INTEGER NOT NULL
@@ -105,7 +106,8 @@ async function takeLimit(env, key, windowSeconds, maximum) {
 }
 
 async function settings(env) {
- return env.DB.prepare('SELECT caption,delay FROM booth_settings WHERE id=1').first()
+ const row = await env.DB.prepare('SELECT caption,delay,allow_landscape FROM booth_settings LEFT JOIN layout_settings USING (id) WHERE id=1').first()
+ return { caption: row.caption, delay: row.delay, allowLandscape: row.allow_landscape === 1 }
 }
 
 const emailAddress = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/
@@ -311,16 +313,20 @@ async function route(request, env) {
   }
   case 'PUT /admin/settings': {
    await requireSession(request, env, 'admin')
-   const { caption, delay, startEmail = false, sender, driveFolderId } = await readJson(request, 1024)
+   const { caption, delay, allowLandscape, startEmail = false, sender, driveFolderId } = await readJson(request, 1024)
    if (typeof caption !== 'string' || !caption.trim() || caption.trim().length > 20 || ![3, 5, 10].includes(delay) ||
-    typeof startEmail !== 'boolean') {
-    throw new RequestError(400, '문구와 촬영 간격을 확인해 주세요.')
+    typeof startEmail !== 'boolean' || (allowLandscape !== undefined && typeof allowLandscape !== 'boolean')) {
+    throw new RequestError(400, '문구, 촬영 간격, 가로형 허용 설정을 확인해 주세요.')
    }
    if (sender !== undefined && (typeof sender !== 'string' || sender.length > 254 || !emailAddress.test(sender))) {
     throw new RequestError(400, '인증한 발신 이메일 주소를 입력해 주세요.')
    }
    const update = env.DB.prepare('UPDATE booth_settings SET caption=?,delay=? WHERE id=1').bind(caption.trim(), delay)
    const updates=[update]
+   if (allowLandscape !== undefined) {
+    updates.push(env.DB.prepare('INSERT INTO layout_settings VALUES(1,?) ON CONFLICT(id) DO UPDATE SET allow_landscape=excluded.allow_landscape')
+     .bind(Number(allowLandscape)))
+   }
    if(sender)updates.push(env.DB.prepare('INSERT INTO mail_settings VALUES(1,?) ON CONFLICT(id) DO UPDATE SET sender=excluded.sender').bind(sender))
    if (driveFolderId !== undefined) {
     const folder = await validateDriveFolder(env, driveFolderId)
