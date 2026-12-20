@@ -455,29 +455,13 @@ function draw(a,images,correction){
  c.fillStyle=activeFrameStyle().background;c.fillRect(0,0,a.width,a.height)
  const artwork=activeFrameImage()
  images.forEach((image,i)=>{
-  const opening=photoSlot(i)
-  const slot=photoBounds(artwork,opening,image,i)
-  if(overlay)fillPhotoOpening(c,image,opening)
-  const [x,y,width,height]=slot
-  const scale=Math.min(width/image.width,height/image.height)
-  const photoWidth=image.width*scale,photoHeight=image.height*scale
-  c.drawImage(image,x+(width-photoWidth)/2,y+(height-photoHeight)/2,photoWidth,photoHeight)
+  const slot=photoSlot(i)
+  c.drawImage(image,...slot)
   if(correction)retouchSlot(c,slot,image,correction)
  })
  if(artwork)c.drawImage(artwork,0,0)
  const left=strip?60:48
  drawCaption(c,left,layout.width-left,layout.caption,strip?70:62,strip?43:39)
-}
-function fillPhotoOpening(c,image,[x,y,width,height]){
- const blur=Math.round(Math.min(width,height)*.035)
- const padding=blur*3
- const scale=Math.max((width+padding*2)/image.width,(height+padding*2)/image.height)
- const backdropWidth=image.width*scale,backdropHeight=image.height*scale
- c.save()
- c.beginPath();c.rect(x,y,width,height);c.clip()
- c.filter='blur('+blur+'px)'
- c.drawImage(image,x+(width-backdropWidth)/2,y+(height-backdropHeight)/2,backdropWidth,backdropHeight)
- c.restore()
 }
 function drawCaption(c,left,right,baseline,titleSize,dateSize){
  c.fillStyle=activeFrameStyle().ink
