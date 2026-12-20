@@ -1,5 +1,11 @@
 const serviceUrl = typeof window.SS4CUT_API === 'string' ? window.SS4CUT_API.replace(/\/+$/, '') : ''
 const kioskTokenKey = 'ss4cut.email.kiosk'
+const localBoothKey = 'ss4cut.booth:' + new URL('./', location.href).pathname
+
+function readLocalBooth() {
+ const value = localStorage.getItem(localBoothKey)
+ return value ? JSON.parse(value) : null
+}
 
 async function serviceRequest(path, { method = 'GET', data, token, timeout = 25000 } = {}) {
  if (!serviceUrl) throw new Error('서버 주소를 설정하지 않았어요.')

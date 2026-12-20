@@ -99,6 +99,9 @@ header a { color: var(--ink); font-size: .88rem; }
 .library-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-block: 5px; }
 .admin-panel { display: grid; gap: 15px; width: min(100%, 480px); margin-inline: auto; }
 .admin-panel h1 { font: 800 clamp(30px, 6vw, 50px)/1.1 system-ui, 'Malgun Gothic', sans-serif; }
+.admin-option { display: flex; align-items: center; gap: 8px; padding-block: 5px; }
+.admin-option input[type=checkbox] { width: 1.15em; min-height: 0; margin: 0; accent-color: var(--accent); }
+.setup-pin { display: grid; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 
 dialog { width: min(440px, 92vw); padding: 23px; background: var(--canvas); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; }
 dialog::backdrop { background: #000a; }

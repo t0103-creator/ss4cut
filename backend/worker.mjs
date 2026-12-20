@@ -4,6 +4,30 @@ const tokenEndpoint = 'https://oauth2.googleapis.com/token'
 const fileIdPattern = /^[A-Za-z0-9_-]{8,160}$/
 const maxJpeg = 4_000_000
 let googleToken
+const databaseSetups = new WeakMap()
+
+function prepareDatabase(db) {
+ if (!db) throw new RequestError(503, 'Cloudflare에서 D1 데이터베이스를 DB 이름으로 연결해 주세요.')
+ let setup = databaseSetups.get(db)
+ if (!setup) {
+  setup = db.batch([
+   db.prepare(`CREATE TABLE IF NOT EXISTS booth_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1), caption TEXT NOT NULL,
+    delay INTEGER NOT NULL CHECK (delay IN (3, 5, 10))
+   )`),
+   db.prepare("INSERT OR IGNORE INTO booth_settings VALUES (1, 'ss4cut', 3)"),
+   db.prepare(`CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('admin', 'kiosk')),
+    expires INTEGER NOT NULL
+   )`),
+   db.prepare(`CREATE TABLE IF NOT EXISTS limits (
+    key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL
+   )`),
+  ]).catch(error => { databaseSetups.delete(db); throw error })
+  databaseSetups.set(db, setup)
+ }
+ return setup
+}
 
 class RequestError extends Error {
  constructor(status, message) { super(message); this.status = status }
@@ -56,9 +80,14 @@ async function requireSession(request, env, role) {
  return digest
 }
 
-async function newSession(env, role, duration) {
+async function prepareSession(env, role, duration) {
  const token = url64(crypto.getRandomValues(new Uint8Array(32)))
  const insert = env.DB.prepare('INSERT INTO sessions VALUES (?,?,?)').bind(await hash(token), role, now() + duration)
+ return { token, insert }
+}
+
+async function newSession(env, role, duration) {
+ const { token, insert } = await prepareSession(env, role, duration)
  if (role === 'kiosk') await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE role='kiosk'"), insert])
  else await insert.run()
  return token
@@ -90,7 +119,8 @@ async function login(request, env) {
   env.DB.prepare('DELETE FROM sessions WHERE expires<=?').bind(now()),
   env.DB.prepare('DELETE FROM limits WHERE expires<=?').bind(now()),
  ])
- return json({ token: await newSession(env, 'admin', 1800), settings: await settings(env) })
+ const emailActive = await env.DB.prepare("SELECT 1 AS active FROM sessions WHERE role='kiosk' AND expires>? LIMIT 1").bind(now()).first()
+ return json({ token: await newSession(env, 'admin', 1800), settings: await settings(env), emailActive: Boolean(emailActive) })
 }
 
 async function googleAccess(env) {
@@ -208,17 +238,28 @@ async function route(request, env) {
   }
   case 'PUT /admin/settings': {
    await requireSession(request, env, 'admin')
-   const { caption, delay } = await readJson(request, 1024)
-   if (typeof caption !== 'string' || !caption.trim() || caption.trim().length > 20 || ![3, 5, 10].includes(delay)) {
+   const { caption, delay, startEmail = false } = await readJson(request, 1024)
+   if (typeof caption !== 'string' || !caption.trim() || caption.trim().length > 20 || ![3, 5, 10].includes(delay) ||
+    typeof startEmail !== 'boolean') {
     throw new RequestError(400, '문구와 촬영 간격을 확인해 주세요.')
    }
-   await env.DB.prepare('UPDATE booth_settings SET caption=?,delay=? WHERE id=1').bind(caption.trim(), delay).run()
+   const update = env.DB.prepare('UPDATE booth_settings SET caption=?,delay=? WHERE id=1').bind(caption.trim(), delay)
+   if (startEmail) {
+    if (!env.RESEND_API_KEY || !env.MAIL_FROM) throw new RequestError(503, '이메일 발신 설정이 필요해요. 체크를 풀면 부스 설정만 저장할 수 있어요.')
+    const { token, insert } = await prepareSession(env, 'kiosk', 28800)
+    await env.DB.batch([update, env.DB.prepare("DELETE FROM sessions WHERE role='kiosk'"), insert])
+    return json({ ok: true, kioskToken: token })
+   }
+   await update.run()
    return json({ ok: true })
   }
   case 'POST /admin/kiosk':
   case 'DELETE /admin/kiosk': {
    await requireSession(request, env, 'admin')
-   if (action.startsWith('POST')) return json({ token: await newSession(env, 'kiosk', 28800) })
+   if (action.startsWith('POST')) {
+    if (!env.RESEND_API_KEY || !env.MAIL_FROM) throw new RequestError(503, '이메일 발신 설정을 먼저 등록해 주세요.')
+    return json({ token: await newSession(env, 'kiosk', 28800) })
+   }
    await env.DB.prepare("DELETE FROM sessions WHERE role='kiosk'").run()
    return json({ ok: true })
   }
@@ -239,7 +280,13 @@ export default {
    'Vary': 'Origin', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
   }
   let response
-  try { response = request.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await route(request, env) }
+  try {
+   if (request.method === 'OPTIONS') response = new Response(null, { status: 204 })
+   else {
+    await prepareDatabase(env.DB)
+    response = await route(request, env)
+   }
+  }
   catch (error) {
    response = error instanceof RequestError ? json({ error: error.message }, error.status)
     : json({ error: '서버 설정을 확인해 주세요.' }, 500)

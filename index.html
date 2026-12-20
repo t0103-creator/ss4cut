@@ -300,7 +300,16 @@ function start(mode){
  page('choose');updateLayoutChoice()
 }
 async function startWithSettings(mode){
- if(serviceUrl){
+ if(!serviceUrl){
+  try{
+   const saved=readLocalBooth()?.settings
+   if(typeof saved?.caption==='string'&&saved.caption.trim()&&saved.caption.length<=20&&[3,5,10].includes(saved.delay)){
+    title=saved.caption;defaultSeconds=saved.delay
+   }
+  }catch{
+   // The booth can still use default settings when this browser blocks storage.
+  }
+ }else{
   $('start').disabled=$('tryout').disabled=true
   try{
    const saved=await readService('/settings',{timeout:5000})
