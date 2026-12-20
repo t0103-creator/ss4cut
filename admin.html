@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>SS4CUT 관리자</title>
+ <link rel="stylesheet" href="ui.css">
+ <script src="service-config.js" defer></script>
+ <script src="service.js" defer></script>
+ <script src="frame-layouts.js" defer></script>
+ <script src="booth-folder.js" defer></script>
+ <script src="admin.js" defer></script>
+</head>
+<body>
+<main>
+ <header><span class="wordmark">ss4cut</span><a href="./">부스로 돌아가기</a></header>
+ <section class="admin-panel">
+  <h1>관리자</h1>
+  <small id="localHelp" hidden>이 브라우저의 부스 설정입니다.</small>
+  <form class="edit-group" id="login">
+   <label id="loginLabel" for="adminPassword">관리자 비밀번호</label>
+   <input id="adminPassword" type="password" autocomplete="current-password" maxlength="128" required>
+   <button class="primary">로그인</button>
+  </form>
+  <div class="admin-panel" id="controls" hidden>
+   <form class="edit-group" id="boothSettings">
+    <div class="setup-pin" id="pinSetup" hidden>
+     <label for="newPin">이 기기의 관리자 PIN</label>
+     <input id="newPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6,12}" maxlength="12" placeholder="숫자 6~12자리">
+     <label for="confirmPin">PIN 확인</label>
+     <input id="confirmPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6,12}" maxlength="12">
+    </div>
+    <label for="caption">사진 하단 문구</label>
+    <input id="caption" maxlength="20" required>
+    <label for="delay">촬영 간격</label>
+    <select id="delay"><option value="3">3초</option><option value="5">5초</option><option value="10">10초</option></select>
+    <fieldset class="edit-group">
+     <legend>이 PC의 프레임 폴더</legend>
+     <small id="boothFolderStatus" aria-live="polite">Google Drive가 파일 탐색기에 보이면 그 안의 프레임 폴더를 선택하세요.</small>
+     <div class="row"><button id="chooseBoothFolder" type="button">프레임 폴더 선택</button><button id="forgetBoothFolder" type="button" hidden>연결 해제</button></div>
+    </fieldset>
+    <fieldset class="edit-group" id="driveSettings" hidden>
+     <legend>서버의 Google Drive 프레임 폴더</legend>
+     <small id="driveAccess"></small>
+     <label for="driveFolder">공유된 폴더</label>
+     <div class="row"><select id="driveFolder"><option value="">폴더 선택</option></select><button id="refreshFolders" type="button">폴더 목록 불러오기</button></div>
+     <label for="driveFolderLink">목록에 없으면 폴더 링크 또는 ID</label>
+     <input id="driveFolderLink" type="text" maxlength="500" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…">
+     <small id="driveFolderStatus" aria-live="polite"></small>
+    </fieldset>
+    <button class="primary" type="submit">저장하고 부스로 돌아가기</button>
+   </form>
+   <form class="edit-group" id="serverSetup" hidden>
+    <strong>Drive 자동 목록 서버 연결</strong>
+    <label for="workerUrl">SS4CUT Worker 주소</label>
+    <input id="workerUrl" type="url" required placeholder="https://ss4cut-api.example.workers.dev">
+    <button>서버 연결</button>
+   </form>
+   <button id="logout">관리자 로그아웃</button>
+  </div>
+  <p id="adminMessage" aria-live="polite"></p>
+ </section>
+</main>
+</body>
+</html>
