@@ -40,7 +40,7 @@ async function readFolderFrames(folder,strip){
    const header=new DataView(await file.slice(0,24).arrayBuffer())
    if(header.getUint32(0)!==0x89504e47||header.getUint32(4)!==0x0d0a1a0a||header.getUint32(12)!==0x49484452)continue
    const height=header.getUint32(20)
-   if(header.getUint32(16)!==1200||(strip?(height!==3552&&height!==3600):height!==1130))continue
+   if(!matchesFrameLayout(header.getUint32(16),height,strip))continue
    frames.push({id:'local:'+name,name,localFile:file})
   }catch{
    // A file can be removed or become unavailable while the folder is syncing.

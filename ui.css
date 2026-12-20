@@ -63,7 +63,7 @@ section { flex: 1; display: grid; align-content: center; gap: clamp(22px, 5vw, 7
 .layout-card { display: grid; justify-items: center; align-content: center; gap: 13px; min-height: clamp(142px, 31vw, 230px); }
 .layout-shape { display: grid; gap: 3px; padding: 5px; background: #f0f0f2; border-radius: 3px; }
 .layout-shape i { background: #555a69; }
-.shape-strip { grid-template-rows: repeat(4, 1fr); width: 36px; height: 98px; }
+.shape-strip { grid-template: repeat(2, 1fr) / repeat(2, 1fr); width: 65px; height: 96px; }
 .shape-grid { grid-template: repeat(2, 1fr) / repeat(2, 1fr); width: 92px; height: 76px; }
 .capture-actions { display: grid; gap: 10px; }
 #upload { display: none; }
@@ -71,6 +71,7 @@ section { flex: 1; display: grid; align-content: center; gap: clamp(22px, 5vw, 7
 #camera, #pick { grid-template-columns: minmax(0, 1.55fr) minmax(0, .9fr); align-items: center; }
 .screen { position: relative; background: #09090b; width: 100%; aspect-ratio: 4 / 3; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 video, #demo { width: 100%; height: 100%; object-fit: cover; }
+#cropGuide { position: absolute; inset: 0 22.8%; border-inline: 1px dashed #fff; box-shadow: 0 0 0 100vmax #0007; pointer-events: none; }
 #count { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: white; text-shadow: 0 3px 15px #000; font: 900 clamp(62px, 12vw, 148px)/1 var(--brand-font); }
 #shots, #gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 #gallery { gap: 12px; }
@@ -80,7 +81,7 @@ video, #demo { width: 100%; height: 100%; object-fit: cover; }
 #finish { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; align-content: start; }
 .preview-stage { position: sticky; top: 14px; display: grid; justify-items: center; align-items: center; min-width: 0; min-height: min(72vh, 750px); padding: clamp(12px, 2vw, 26px); border: 1px solid var(--line); border-radius: 12px; background: #101114; }
 .preview-stage canvas { width: min(100%, 490px, 70vh); border: 1px solid #6f7077; box-shadow: 0 10px 28px #0008; }
-.preview-stage canvas.strip { width: min(100%, 23vh, 245px); }
+.preview-stage canvas.strip { width: min(100%, 47vh, 420px); }
 #finish .panel { align-content: start; }
 .edit-group { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 10px 13px 13px; border: 1px solid var(--line); border-radius: 10px; }
 .edit-group legend { padding: 0 6px; font-weight: 750; }
@@ -134,8 +135,10 @@ dialog button { width: 100%; margin-top: 8px; }
   .frame-actions { grid-template-columns: 1fr; }
 }
 @media print {
-  @page { size: 148mm 100mm; margin: 0; }
+  @page postcardLandscape { size: 148mm 100mm; margin: 0; }
+  @page postcardPortrait { size: 100mm 148mm; margin: 0; }
   body, main { display: block; padding: 0; margin: 0; min-height: 0; background: white; }
   main, dialog { display: none !important; }
-  #paper.ready { display: block; width: 148mm; height: 100mm; max-width: none; }
+  #paper.ready { page: postcardLandscape; display: block; width: 148mm; height: 100mm; max-width: none; }
+  #paper.ready.portrait { page: postcardPortrait; width: 100mm; height: 148mm; }
 }
