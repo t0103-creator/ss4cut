@@ -75,8 +75,13 @@
   <input type="hidden" name="su" value="SS4CUT 네 컷 사진">
   <label for="recipient">받는 이메일</label>
   <input id="recipient" name="to" type="email" maxlength="254" autocomplete="off" required autofocus>
-  <small>로그인된 Gmail에서 작성창이 열려요. 저장된 JPG를 첨부하고 보내기를 누르세요.</small>
-  <button id="sendEmail" type="submit" class="primary">사진 저장 후 Gmail 열기</button>
+  <div id="gmailAppActions" class="gmail-app-actions" hidden>
+   <button id="shareEmailPhoto" type="button" class="primary">JPG를 앱으로 공유</button>
+   <button id="copyEmailAddress" type="button" hidden>받는 주소 복사</button>
+   <small>공유 메뉴에서 Gmail을 선택하세요. Gmail에서 받는 주소를 입력하거나 붙여넣은 뒤 보내기를 누르세요.</small>
+  </div>
+  <button id="sendEmail" type="submit" class="primary">사진 저장 후 Gmail 웹 열기</button>
+  <small>Gmail 웹에서 받는 주소가 입력된 작성창이 열려요. 저장된 JPG를 첨부하고 보내기를 누르세요.</small>
  </form>
  <p id="emailStatus" aria-live="polite"></p>
  <a id="reopenGmail" target="_blank" rel="noopener noreferrer" hidden>Gmail 작성창 다시 열기</a>
@@ -309,6 +314,7 @@ $('save').onclick=()=>exportPhoto(false);$('share').onclick=()=>exportPhoto(true
 function closeEmailDialog(){
  emailDraft=null
  $('emailForm').reset()
+ $('gmailAppActions').hidden=true
  $('reopenGmail').hidden=true
  $('reopenGmail').removeAttribute('href')
  if($('emailDialog').open)$('emailDialog').close()
@@ -318,7 +324,12 @@ $('email').onclick=()=>{
  const draft={file:null,downloaded:false}
  emailDraft=draft
  $('emailForm').reset()
+ $('gmailAppActions').hidden=true
+ $('shareEmailPhoto').disabled=false
+ $('copyEmailAddress').hidden=!navigator.clipboard?.writeText
  $('sendEmail').disabled=true
+ $('sendEmail').classList.add('primary')
+ $('sendEmail').textContent='사진 저장 후 Gmail 웹 열기'
  $('emailStatus').textContent='첨부할 사진을 준비하는 중…'
  $('emailDialog').showModal()
  $('result').toBlob(blob=>{
@@ -328,9 +339,39 @@ $('email').onclick=()=>{
    return
   }
   draft.file=new File([blob],'ss4cut-'+Date.now()+'.jpg',{type:'image/jpeg'})
+  const canShareFile=Boolean(navigator.share&&navigator.canShare?.({files:[draft.file]}))
+  $('gmailAppActions').hidden=!canShareFile
+  $('sendEmail').classList.toggle('primary',!canShareFile)
   $('sendEmail').disabled=false
   $('emailStatus').textContent=''
  },'image/jpeg',.95)
+}
+$('shareEmailPhoto').onclick=async()=>{
+ const draft=emailDraft
+ if(!draft?.file||$('shareEmailPhoto').disabled)return
+ $('shareEmailPhoto').disabled=true
+ $('emailStatus').textContent=''
+ try{
+  await navigator.share({files:[draft.file]})
+ }catch(error){
+  if(emailDraft===draft&&error.name!=='AbortError'){
+   $('emailStatus').textContent='사진을 공유할 수 없어요. 사진 저장 후 Gmail 웹 열기를 이용해 주세요.'
+  }
+ }finally{
+  if(emailDraft===draft)$('shareEmailPhoto').disabled=false
+ }
+}
+$('copyEmailAddress').onclick=async()=>{
+ const draft=emailDraft,input=$('recipient')
+ if(!draft||!input.reportValidity())return
+ try{
+  await navigator.clipboard.writeText(input.value)
+  if(emailDraft===draft)$('emailStatus').textContent='받는 주소를 복사했어요. Gmail의 받는 사람 칸에 붙여넣으세요.'
+ }catch{
+  if(emailDraft!==draft)return
+  input.select()
+  $('emailStatus').textContent='선택된 받는 주소를 복사해 Gmail에 붙여넣으세요.'
+ }
 }
 $('closeEmail').onclick=closeEmailDialog
 $('emailDialog').oncancel=event=>{
@@ -346,7 +387,7 @@ $('emailForm').onsubmit=event=>{
  if(!draft.downloaded){
   downloadPhoto(draft.file)
   draft.downloaded=true
-  $('sendEmail').textContent='Gmail 열기'
+  $('sendEmail').textContent='Gmail 웹 열기'
  }
  const compose=new URL(event.currentTarget.action)
  compose.search=new URLSearchParams(new FormData(event.currentTarget))

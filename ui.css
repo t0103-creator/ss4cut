@@ -116,6 +116,8 @@ dialog::backdrop { background: #000a; }
 dialog p { margin: 12px 0; }
 dialog label { display: block; margin-bottom: 12px; }
 dialog button { width: 100%; margin-top: 8px; }
+.gmail-app-actions { display: grid; gap: 6px; margin-bottom: 12px; }
+.gmail-app-actions button { margin: 0; }
 #paper { display: none; }
 
 @media (max-width: 720px) {
