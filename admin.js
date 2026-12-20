@@ -3,11 +3,51 @@ let adminToken = ''
 let localProfile = null
 let unlockedPinHash = ''
 let savedDriveFolder = ''
+let boothFolder
 
 function revealControls(open) {
  admin('login').hidden = open
  admin('controls').hidden = !open
+ if(open)showBoothFolder()
 }
+
+async function showBoothFolder(){
+ const status=admin('boothFolderStatus')
+ const supported=boothFolderSupported
+ admin('chooseBoothFolder').disabled=!supported
+ if(!supported){
+  status.textContent='폴더 연결은 PC의 Chrome 또는 Edge에서 지원됩니다.'
+  return
+ }
+ try{
+  boothFolder=await readBoothFolder()
+  admin('forgetBoothFolder').hidden=!boothFolder
+  status.textContent=boothFolder?'연결된 폴더 · '+boothFolder.name:'Google Drive가 파일 탐색기에 보이면 그 안의 프레임 폴더를 선택하세요.'
+ }catch{
+  status.textContent='브라우저에서 폴더 연결을 읽을 수 없어요.'
+ }
+}
+
+admin('chooseBoothFolder').onclick=event=>runAdmin(event.currentTarget,async()=>{
+ if(admin('controls').hidden)return
+ let handle
+ try{
+  const options={id:'ss4cut-frames',mode:'read'}
+  if(boothFolder)options.startIn=boothFolder
+  handle=await window.showDirectoryPicker(options)
+ }catch(error){
+  if(error.name==='AbortError')return
+  throw error
+ }
+ await rememberBoothFolder(handle)
+ await showBoothFolder()
+})
+
+admin('forgetBoothFolder').onclick=event=>runAdmin(event.currentTarget,async()=>{
+ if(admin('controls').hidden)return
+ await rememberBoothFolder(null)
+ await showBoothFolder()
+})
 
 function fillSettings(settings) {
  admin('caption').value = settings.caption

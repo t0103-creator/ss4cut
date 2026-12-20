@@ -1,11 +1,11 @@
 # 찰칵! 학예제 네컷
 
-기본 부스 설정은 **관리자**에서 바로 시작할 수 있습니다. 처음 열면 PIN과 문구, 촬영 간격을 정하고 저장합니다. **자동 Drive 프레임 목록, 이메일 직접 발송, 여러 기기에서 공유하는 관리자 설정**은 [서버 배포 안내](backend/DEPLOY.md)를 참고하세요.
+기본 부스 설정과 이 PC의 프레임 폴더 연결은 **관리자**에서 바로 시작할 수 있습니다. **서버의 Drive 목록, 이메일 직접 발송, 여러 기기에서 공유하는 관리자 설정**은 [서버 배포 안내](backend/DEPLOY.md)를 참고하세요.
 
 ## GitHub Pages에서 열기
 
 1. GitHub에서 전용 저장소를 만듭니다. GitHub Free 계정이라면 공개 저장소를 사용합니다. 학생 사진은 저장소에 올리지 마세요.
-2. 압축을 풀고 `index.html`, `ui.css`, `drive-config.js`, `retouch.js`, `admin.html`, `admin.js`, `service-config.js`, `service.js`, `assets/`를 Pages 배포 폴더에 올립니다. `assets/`의 폴더 구조도 유지하고, Google Drive를 이미 연결했다면 기존 `drive-config.js`를 그대로 둡니다. `backend/`는 Cloudflare용 배포 파일입니다.
+2. 압축을 풀고 `index.html`, `ui.css`, `drive-config.js`, `retouch.js`, `admin.html`, `admin.js`, `service-config.js`, `service.js`, `booth-folder.js`, `assets/`를 Pages 배포 폴더에 올립니다. `assets/`의 폴더 구조도 유지하고 기존 `drive-config.js`와 `service-config.js`의 설정을 보존합니다. `backend/`는 Cloudflare용 배포 파일입니다.
 3. 저장소 Settings → Pages → Build and deployment에서 Deploy from a branch를 고르고 main과 /(root)를 지정한 뒤 Save를 누릅니다.
 4. 배포가 끝나면 Pages의 Visit site로 HTTPS 주소를 확인합니다. 태블릿 Safari 또는 Chrome에서 이 주소를 열고 촬영 시작하기를 눌러 카메라를 허용합니다.
 
@@ -32,7 +32,17 @@
 
 ## Google Drive 프레임 가져오기
 
-- **자동 목록** · **관리자 → Google Drive 프레임 폴더**에서 서비스 계정에 공유된 폴더를 선택하고 저장합니다. 그 폴더 바로 아래의 PNG가 네 컷 편집 화면에서 기본 프레임과 같은 카드 목록에 표시됩니다. 편집 화면을 열어 둔 상태에서 파일이 올라오면 **Drive 새로고침**을 누릅니다.
+### 간편 연결
+
+1. 부스 PC의 Chrome 또는 Edge로 GitHub Pages를 엽니다. Windows 파일 탐색기에 **Google Drive**가 보이면 그 안의 프레임 폴더를 사용할 수 있습니다. Drive가 표시되지 않으면 [데스크톱용 Google Drive](https://support.google.com/drive/answer/10838124?hl=ko)를 설치해 로그인하거나 PC의 일반 폴더를 사용하세요.
+2. **관리자 → 이 PC의 프레임 폴더 → 프레임 폴더 선택**을 누릅니다. 탐색기에서 사용할 폴더를 한 번 선택하고 읽기 권한을 허용합니다.
+3. 네 컷을 고르면 폴더 바로 아래의 PNG 중 현재 형태와 맞는 프레임이 기본 프레임 옆에 표시됩니다. 이미 편집 화면을 열어 두었다면 **프레임 새로고침**을 누르세요. 브라우저가 접근 권한을 다시 요청하면 **폴더 접근 허용**을 누릅니다.
+
+연결은 현재 브라우저에 저장됩니다. PC 폴더를 연결하면 해당 부스에서 우선 사용합니다. **연결 해제**를 누르면 기존 서버 폴더 설정으로 돌아갑니다.
+
+### 기존 연결 방식
+
+- **서버 자동 목록** · **관리자 → 서버의 Google Drive 프레임 폴더**에서 서비스 계정에 공유된 폴더를 선택하고 저장합니다. 그 폴더의 PNG가 편집 화면의 프레임 카드 목록에 표시됩니다.
 
 - **기기 파일 선택기 사용** · 네 컷 편집 화면에서 **기기에서 PNG 선택**을 누르고 파일 선택기의 Google Drive 위치에서 프레임을 고릅니다. Windows에서는 Drive 데스크톱 앱의 드라이브 위치를 사용할 수 있습니다. Drive 위치가 표시되지 않으면 Drive 앱이나 웹사이트에서 PNG를 기기에 내려받은 다음 선택하세요.
 - **웹앱에서 바로 선택** · 아래 설정을 마친 뒤 네 컷 편집 화면에서 **Google Drive에서 선택**을 누르고 사용할 계정으로 로그인합니다. PNG를 선택하면 편집 화면에 바로 반영됩니다. 공유받은 PNG는 해당 계정에 파일 다운로드 권한이 있어야 합니다. 프레임 적용을 위해 파일 공유 범위를 공개로 바꿀 필요는 없습니다.

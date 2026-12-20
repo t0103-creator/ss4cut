@@ -36,7 +36,7 @@
   <h2>네 컷 편집</h2>
   <fieldset class="edit-group"><legend>프레임</legend>
    <div id="frameCards" role="group" aria-label="기본 및 Google Drive 프레임"></div>
-   <div id="frameLibrary" class="row" hidden><small id="libraryStatus" aria-live="polite"></small><button id="refreshFrames">Drive 새로고침</button></div>
+   <div id="frameLibrary" class="row" hidden><small id="libraryStatus" aria-live="polite"></small><button id="grantFrames" hidden>폴더 접근 허용</button><button id="refreshFrames">프레임 새로고침</button></div>
    <div class="frame-actions"><button id="drive">Google Drive에서 선택</button><button id="custom">기기에서 PNG 선택</button></div>
    <input hidden type="file" accept="image/png,.png" id="png">
    <small id="guide" aria-live="polite"></small>
@@ -77,6 +77,7 @@
 <script src="drive-config.js"></script>
 <script src="service-config.js"></script>
 <script src="service.js"></script>
+<script src="booth-folder.js"></script>
 <script src="retouch.js"></script>
 <script>
 const $=id=>document.getElementById(id), video=document.querySelector('video')
@@ -85,6 +86,8 @@ const defaultCaption='ss4cut'
 const captionFont='Montserrat, "Malgun Gothic", system-ui, sans-serif'
 let strip=true,mirror=true,chosen=[],overlay=null,uploaded=false
 let frameRequest=0,frameLabel='',driveFrameId='',catalogRequest=0,emailDraft=null
+let editorFolder=null
+const framePreviewUrls=[]
 let defaultSeconds=3,photos=[],frame=0,title=defaultCaption,seconds=3,facing='user',stream,testing=false,busy=false,selected=-1,token=0,idle,date
 function cartoon(canvas,n){
  const c=canvas.getContext('2d'), ink='#35241e'
@@ -124,7 +127,9 @@ const examples=Array.from({length:4},(_,i)=>{let a=document.createElement('canva
 compose($('sample'),examples,1,defaultCaption,'')
 function page(id){
  const entering=$(id).hidden
- if(id!=='finish'&&!$('finish').hidden){frameRequest++;catalogRequest++;closeDrivePicker();closeEmailDialog()}
+ if(id!=='finish'&&!$('finish').hidden){
+  frameRequest++;catalogRequest++;editorFolder=null;clearLibraryFrames();closeDrivePicker();closeEmailDialog()
+ }
  for(let el of document.querySelectorAll('section'))el.hidden=el.id!==id
  $('settings').hidden=id!=='home';$('exit').hidden=id==='home'
  $('steps').hidden=id==='home'
@@ -502,34 +507,52 @@ function updateFrameStatus(){
  $('removeFrame').hidden=!overlay
  $('guide').textContent=overlay?'PNG 프레임 적용 중'+(frameLabel?' · '+frameLabel:''):frameFormat()
 }
+function clearLibraryFrames(){
+ $('frameCards').querySelectorAll('[data-drive-id]').forEach(card=>card.remove())
+ for(const url of framePreviewUrls)URL.revokeObjectURL(url)
+ framePreviewUrls.length=0
+}
 async function loadFrameLibrary(){
- if(!serviceUrl)return
  const key=++catalogRequest
- $('frameLibrary').hidden=false
+ $('grantFrames').hidden=true
  $('refreshFrames').disabled=true
- $('libraryStatus').textContent='Drive 프레임을 찾는 중…'
+ $('libraryStatus').textContent='프레임을 찾는 중…'
  try{
-  const {files}=await readService('/frames')
+  const folder=await readBoothFolder().catch(()=>null)
   if(key!==catalogRequest)return
-  const matches=files.filter(file=>{
-   if(file.width&&file.height)return file.width===1200&&(file.height===frameHeight()||(strip&&file.height===3600))
-   return strip?!/-grid\.png$/i.test(file.name):!/-strip\.png$/i.test(file.name)
-  })
-  $('frameCards').querySelectorAll('[data-drive-id]').forEach(card=>card.remove())
+  editorFolder=folder||null
+  $('frameLibrary').hidden=!folder&&!serviceUrl
+  if(!folder&&!serviceUrl){clearLibraryFrames();return}
+  if(folder&&await folder.queryPermission({mode:'read'})!=='granted'){
+   if(key!==catalogRequest)return
+   clearLibraryFrames()
+   $('grantFrames').hidden=false
+   $('libraryStatus').textContent='연결된 폴더를 읽으려면 접근을 허용해 주세요.'
+   return
+  }
+  const matches=folder ? await readFolderFrames(folder,strip) : (await readService('/frames')).files.filter(file=>{
+    if(file.width&&file.height)return file.width===1200&&(file.height===frameHeight()||(strip&&file.height===3600))
+    return strip?!/-grid\.png$/i.test(file.name):!/-strip\.png$/i.test(file.name)
+   })
+  if(key!==catalogRequest)return
+  clearLibraryFrames()
   for(const file of matches){
    const preview=document.createElement('span')
    preview.className='frame-swatch drive-swatch'
-   if(file.thumbnail){
+   if(file.thumbnail||file.localFile){
     const image=document.createElement('img')
     image.alt='';image.loading='lazy'
     image.onerror=()=>image.remove()
-    image.src=serviceUrl+'/frames/'+encodeURIComponent(file.id)+'/thumbnail'
+    if(file.localFile){
+     image.src=URL.createObjectURL(file.localFile)
+     framePreviewUrls.push(image.src)
+    }else image.src=serviceUrl+'/frames/'+encodeURIComponent(file.id)+'/thumbnail'
     preview.append(image)
    }
    frameCard(file.name.replace(/\.png$/i,''),preview,()=>chooseLibraryFrame(file)).dataset.driveId=file.id
   }
   updateFrameCards()
-  $('libraryStatus').textContent=matches.length?'Drive 프레임 '+matches.length+'개':'이 형태에 맞는 Drive PNG가 없어요.'
+  $('libraryStatus').textContent=matches.length?(folder?folder.name:'Drive')+' · 프레임 '+matches.length+'개':'이 형태에 맞는 PNG가 없어요.'
  }catch(error){
   if(key===catalogRequest)$('libraryStatus').textContent=error.message
  }finally{
@@ -537,13 +560,25 @@ async function loadFrameLibrary(){
  }
 }
 $('refreshFrames').onclick=loadFrameLibrary
+$('grantFrames').onclick=async()=>{
+ const folder=editorFolder,key=catalogRequest
+ if(!folder)return
+ try{
+  const permission=await folder.requestPermission({mode:'read'})
+  if(key!==catalogRequest)return
+  if(permission==='granted')loadFrameLibrary()
+  else $('libraryStatus').textContent='주소 표시줄에서 폴더 접근을 허용하거나 관리자에서 폴더를 다시 선택해 주세요.'
+ }catch{
+  if(key===catalogRequest)$('libraryStatus').textContent='관리자 화면에서 프레임 폴더를 다시 선택해 주세요.'
+ }
+}
 async function chooseLibraryFrame(file){
  if($('finish').hidden)return
  const key=++frameRequest
- $('guide').textContent='Drive 프레임을 불러오는 중…'
+ $('guide').textContent='프레임을 불러오는 중…'
  try{
-  const response=await serviceRequest('/frames/'+encodeURIComponent(file.id))
-  await applyFrame(await response.blob(),key,file.name,file.id)
+  const png=file.localFile||await (await serviceRequest('/frames/'+encodeURIComponent(file.id))).blob()
+  await applyFrame(png,key,file.name,file.id)
  }catch(error){
   if(isCurrentFrameRequest(key))$('guide').textContent=(error.message||'선택한 PNG의 크기를 확인해 주세요.')+' '+frameFormat()
  }

@@ -4,6 +4,8 @@ GitHub Pages는 화면을 제공합니다. 이 Worker는 Drive 폴더 목록, �
 
 한 대의 부스에서 문구와 촬영 간격만 관리한다면 Worker 설치는 필요하지 않습니다. `service-config.js`의 서버 주소를 비워 두고 GitHub Pages의 **관리자**를 열어 기기용 PIN을 등록하세요. 나중에 Worker를 연결하려면 관리자 화면의 **Drive 자동 목록 · 이메일 서버 연결**에 Worker 주소를 입력할 수 있습니다. 이 방법은 주소를 현재 브라우저에 저장합니다.
 
+PC의 파일 탐색기에 있는 Drive 폴더를 사용한다면 **관리자 → 이 PC의 프레임 폴더**에서 연결할 수 있습니다. 자세한 순서는 [웹앱 README](../README.md#간편-연결)를 확인하세요.
+
 ## 처음 설치할 때
 
 ### 1. Cloudflare 대시보드에서 Worker를 연결합니다
