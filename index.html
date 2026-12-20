@@ -2,7 +2,10 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151619">
 <title>SS4CUT 포토부스</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/booth-192.png">
 <link rel="preload" href="assets/Montserrat-Black.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="ui.css">
 <main>
@@ -11,7 +14,10 @@
  <ol class="steps" id="steps" aria-label="촬영 진행 단계" hidden>
   <li data-step="choose">형태 선택</li><li data-step="camera">촬영</li><li data-step="pick">네 컷 선택</li><li data-step="finish">편집·출력</li>
  </ol>
- <a href="admin.html" id="settings">관리자</a><button hidden id="exit">처음으로</button>
+ <div class="header-actions">
+  <a href="admin.html" id="settings">관리자</a><button hidden id="exit">처음으로</button>
+  <button type="button" id="enterFullscreen" hidden>전체 화면</button>
+ </div>
 </header>
 <section id="home">
  <div id="intro"><h1>ss4cut</h1><p>여섯 장을 찍고 마음에 드는 네 컷을 골라요.</p><button class="primary" id="start">촬영 시작하기</button><button id="tryout">카메라 없이 체험하기</button></div>
@@ -63,13 +69,17 @@
 </main><canvas id="paper" width="1776" height="1200"></canvas>
 <dialog id="emailDialog">
  <h2>네 컷 이메일 전송</h2>
- <form id="emailForm">
+ <form id="emailForm" action="https://mail.google.com/mail/" method="get" target="_blank" rel="noopener noreferrer">
+  <input type="hidden" name="view" value="cm">
+  <input type="hidden" name="fs" value="1">
+  <input type="hidden" name="su" value="SS4CUT 네 컷 사진">
   <label for="recipient">받는 이메일</label>
-  <input id="recipient" type="email" maxlength="254" autocomplete="off" required autofocus>
-  <small id="emailHelp"></small>
-  <button id="sendEmail" type="submit" class="primary"></button>
+  <input id="recipient" name="to" type="email" maxlength="254" autocomplete="off" required autofocus>
+  <small>로그인된 Gmail에서 작성창이 열려요. 저장된 JPG를 첨부하고 보내기를 누르세요.</small>
+  <button id="sendEmail" type="submit" class="primary">사진 저장 후 Gmail 열기</button>
  </form>
  <p id="emailStatus" aria-live="polite"></p>
+ <a id="reopenGmail" target="_blank" rel="noopener noreferrer" hidden>Gmail 작성창 다시 열기</a>
  <button id="closeEmail">닫기</button>
 </dialog>
 <dialog id="problem"><h2>카메라 연결 안내</h2><p id="reason"></p><button id="again">다시 연결</button><button id="back">처음으로</button></dialog>
@@ -77,12 +87,29 @@
 <script src="drive-config.js"></script>
 <script src="service-config.js"></script>
 <script src="service.js"></script>
-<script src="gmail.js"></script>
 <script src="frame-layouts.js"></script>
 <script src="booth-folder.js"></script>
 <script src="retouch.js"></script>
 <script>
 const $=id=>document.getElementById(id), video=document.querySelector('video')
+const fullscreenMode=matchMedia('(display-mode: fullscreen)')
+const installedMode=matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)')
+const shortcutLaunch=new URLSearchParams(location.search).getAll('fullscreen').includes('1')
+const fullscreenButton=$('enterFullscreen')
+function updateFullscreenButton(){
+ fullscreenButton.hidden=!document.fullscreenEnabled||Boolean(document.fullscreenElement)||fullscreenMode.matches||
+  !(shortcutLaunch||installedMode.matches||navigator.standalone)
+}
+fullscreenButton.onclick=async()=>{
+ try{
+  await document.documentElement.requestFullscreen()
+ }catch{
+  fullscreenButton.textContent='전체 화면 다시 시도'
+ }
+}
+for(const mode of [fullscreenMode,installedMode])mode.addEventListener('change',updateFullscreenButton)
+document.addEventListener('fullscreenchange',updateFullscreenButton)
+updateFullscreenButton()
 const defaultFrames=[
  { file:'01-classic-black',label:'클래식 블랙',background:'#18181d',ink:'#fff' },
  { file:'02-soft-hearts',label:'소프트 하트',background:'#f2eee7',ink:'#29211f' },
@@ -266,89 +293,66 @@ function exportPhoto(share, paper=false){
  if(share){
  try{await navigator.share({files:[file]})}catch(e){if(key===token&&e.name!=='AbortError')$('notice').textContent='공유할 수 없어요. 사진 저장을 이용해 주세요.'}
  }else{
- let a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ downloadPhoto(file)
  $('notice').textContent='기기의 다운로드 폴더를 확인하세요. 저장한 파일은 완료 후에도 남아요.'
  }
  },'image/jpeg',.95)
 }
+function downloadPhoto(file){
+ const link=document.createElement('a')
+ const url=URL.createObjectURL(file)
+ link.href=url;link.download=file.name
+ document.body.append(link);link.click();link.remove()
+ setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
 $('save').onclick=()=>exportPhoto(false);$('share').onclick=()=>exportPhoto(true)
 function closeEmailDialog(){
- emailDraft?.controller.abort()
  emailDraft=null
  $('emailForm').reset()
+ $('reopenGmail').hidden=true
+ $('reopenGmail').removeAttribute('href')
  if($('emailDialog').open)$('emailDialog').close()
 }
-function showGmailDraftMode(){
- $('emailHelp').textContent='사진을 저장하고 Gmail 작성창을 열어요. 저장한 사진을 첨부한 뒤 Gmail에서 보내세요.'
- $('sendEmail').textContent='사진 저장 후 Gmail 열기'
- $('sendEmail').disabled=false
-}
-$('email').onclick=async()=>{
+$('email').onclick=()=>{
  if($('finish').hidden||$('emailDialog').open)return
- const clientId=gmailClientId()
- const draft={clientId:'',controller:new AbortController()}
+ const draft={file:null,downloaded:false}
  emailDraft=draft
- $('emailStatus').textContent=''
  $('emailForm').reset()
- $('closeEmail').disabled=false
- showGmailDraftMode()
- $('emailDialog').showModal()
- if(!clientId)return
  $('sendEmail').disabled=true
- $('emailStatus').textContent='Google 계정 연결을 준비하는 중…'
- try{
-  await loadGoogleIdentity()
+ $('emailStatus').textContent='첨부할 사진을 준비하는 중…'
+ $('emailDialog').showModal()
+ $('result').toBlob(blob=>{
   if(emailDraft!==draft)return
-  draft.clientId=clientId
-  $('emailHelp').textContent='Google에서 발신 계정을 선택하면 완성 사진을 첨부해 보냅니다.'
-  $('sendEmail').textContent='Gmail로 전송'
+  if(!blob){
+   $('emailStatus').textContent='사진을 준비할 수 없어요. 창을 닫고 다시 시도해 주세요.'
+   return
+  }
+  draft.file=new File([blob],'ss4cut-'+Date.now()+'.jpg',{type:'image/jpeg'})
+  $('sendEmail').disabled=false
   $('emailStatus').textContent=''
- }catch{
-  if(emailDraft===draft)$('emailStatus').textContent='Google 계정 연결을 열 수 없어요. Gmail 작성창을 이용할 수 있어요.'
- }finally{
-  if(emailDraft===draft)$('sendEmail').disabled=false
- }
+ },'image/jpeg',.95)
 }
 $('closeEmail').onclick=closeEmailDialog
 $('emailDialog').oncancel=event=>{
  event.preventDefault()
- if(!$('closeEmail').disabled)closeEmailDialog()
+ closeEmailDialog()
 }
-$('emailForm').onsubmit=async event=>{
- event.preventDefault()
- const draft=emailDraft,recipient=$('recipient').value.trim()
- if(!draft||$('sendEmail').disabled)return
- if(!validEmailAddress(recipient)){
-  $('emailStatus').textContent='받는 이메일 주소를 확인해 주세요.'
+$('emailForm').onsubmit=event=>{
+ const draft=emailDraft
+ if(!draft?.file){
+  event.preventDefault()
   return
  }
- if(!draft.clientId){
-  const compose=new URL('https://mail.google.com/mail/')
-  compose.search=new URLSearchParams({view:'cm',fs:'1',to:recipient,su:'SS4CUT photo'})
-  window.open(compose.href,'_blank','noopener,noreferrer')
-  exportPhoto(false)
-  $('emailStatus').textContent='Gmail 창에서 내려받은 사진을 첨부하고 보내기를 눌러 주세요.'
-  return
+ if(!draft.downloaded){
+  downloadPhoto(draft.file)
+  draft.downloaded=true
+  $('sendEmail').textContent='Gmail 열기'
  }
- $('sendEmail').disabled=true
- $('emailStatus').textContent='Google에서 발신 계정을 선택해 주세요.'
- try{
-  const signal=draft.controller.signal
-  const access=await authorizeGmail(draft.clientId,signal)
-  if(draft!==emailDraft)return
-  $('closeEmail').disabled=true
-  $('emailStatus').textContent='Gmail로 이메일을 보내는 중…'
-  const blob=await new Promise(resolve=>$('result').toBlob(resolve,'image/jpeg',.9))
-  if(draft!==emailDraft)return
-  await sendGmail(access,recipient,await jpegAttachment(blob),signal)
-  if(draft!==emailDraft)return
-  closeEmailDialog()
-  $('notice').textContent='Gmail에서 사진을 보냈어요. 받은편지함을 확인해 주세요.'
- }catch(error){
-  if(draft===emailDraft)$('emailStatus').textContent=error.message
- }finally{
-  if(draft===emailDraft)$('sendEmail').disabled=$('closeEmail').disabled=false
- }
+ const compose=new URL(event.currentTarget.action)
+ compose.search=new URLSearchParams(new FormData(event.currentTarget))
+ $('reopenGmail').href=compose.href
+ $('reopenGmail').hidden=false
+ $('emailStatus').textContent='Gmail에서 다운로드한 '+draft.file.name+' 파일을 첨부한 뒤 보내세요.'
 }
 $('retry').onclick=()=>{selected=0;openCamera()}
 $('exit').onclick=$('done').onclick=()=>photos.length?$('confirmExit').showModal():reset()

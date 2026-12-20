@@ -5,11 +5,19 @@
 ## GitHub Pages에서 열기
 
 1. GitHub에서 전용 저장소를 만듭니다. GitHub Free 계정이라면 공개 저장소를 사용합니다. 학생 사진은 저장소에 올리지 마세요.
-2. 압축을 풀고 `index.html`, `ui.css`, `drive-config.js`, `retouch.js`, `admin.html`, `admin.js`, `service-config.js`, `service.js`, `gmail.js`, `booth-folder.js`, `frame-layouts.js`, `assets/`를 Pages 배포 폴더에 올립니다. `assets/`의 폴더 구조도 유지하고 기존 `drive-config.js`와 `service-config.js`의 설정을 보존합니다. `backend/`는 Cloudflare용 배포 파일입니다.
+2. 압축을 풀고 `index.html`, `ui.css`, `manifest.webmanifest`, `drive-config.js`, `retouch.js`, `admin.html`, `admin.js`, `service-config.js`, `service.js`, `booth-folder.js`, `frame-layouts.js`, `assets/`를 Pages 배포 폴더에 올립니다. `assets/`의 폴더 구조도 유지하고 기존 `drive-config.js`와 `service-config.js`의 설정을 보존합니다. `backend/`는 Cloudflare용 배포 파일입니다.
 3. 저장소 Settings → Pages → Build and deployment에서 Deploy from a branch를 고르고 main과 /(root)를 지정한 뒤 Save를 누릅니다.
 4. 배포가 끝나면 Pages의 Visit site로 HTTPS 주소를 확인합니다. 태블릿 Safari 또는 Chrome에서 이 주소를 열고 촬영 시작하기를 눌러 카메라를 허용합니다.
 
 [GitHub Pages 공식 안내](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+## 바로가기로 전체 화면 열기
+
+- **Windows 부스** · 압축을 푼 폴더에서 PowerShell로 `.\windows\Create-SS4CUT-Fullscreen-Shortcut.ps1`을 실행하고 부스 주소를 붙여넣습니다. 바탕화면의 **SS4CUT Fullscreen**을 열면 Chrome이 전체 화면으로 시작합니다. **F11**을 누르면 전체 화면을 나올 수 있습니다.
+- 이 Windows 바로가기는 부스용 Chrome 프로필을 사용합니다. 처음 사용할 때 이 프로필에서 Gmail에 로그인하면 다음 실행에도 로그인 상태를 사용할 수 있습니다.
+- **홈 화면 또는 설치한 웹 앱** · 부스 주소를 열고 브라우저의 **앱 설치** 또는 **홈 화면에 추가**를 사용한 뒤 생성된 아이콘을 엽니다. 기기가 웹 앱의 전체 화면 모드를 지원하면 바로 적용됩니다. 창 모드로 열린 경우 부스 상단에 **전체 화면** 버튼이 표시되면 눌러 전환합니다.
+
+[웹 앱 화면 모드 안내](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/display)
 
 ## 행사 전 리허설
 
@@ -26,19 +34,18 @@
 - 카메라로 촬영하거나 사진 4~6장을 불러올 수 있습니다. 사진 전체가 들어가도록 가로와 세로 크기를 각각 조정해 사진 칸을 채웁니다. 사진 칸 비율과 원본 비율이 다르면 사진의 가로·세로 비율이 바뀝니다.
 - 결과 화면에서는 자연 보정이 기본입니다. 맑은 톤, 따뜻한 톤, 흑백, 원본으로 바꿀 수 있고 피부 결과 밝기도 개별적으로 조절할 수 있습니다. 원본 보기는 잠시 비교하는 기능이며, 원본 자체를 저장하려면 보정 스타일에서 **원본**을 선택하세요.
 - Pages에서 촬영하거나 불러온 사진은 기기 안에서 MediaPipe 얼굴 감지 모델로 분석합니다. 네 컷에 같은 강도로 보정을 적용하며, 얼굴이 여러 명이면 감지된 얼굴 영역을 각각 사용합니다. 브라우저에서 모델을 실행할 수 없거나 HTML을 로컬 파일로 열 경우 피부색을 기준으로 약하게 보정합니다. 사진 JPEG, 시스템 공유, CP1500 인쇄에 현재 보정값이 적용됩니다.
-- **이메일 전송**에서 받는 주소를 입력하고 **Gmail로 전송**을 누릅니다. Google 계정 선택창에서 발신 계정을 선택하고 요청한 권한을 허용하면 현재 완성본 JPEG가 첨부됩니다.
+- **이메일 전송**에서 받는 주소를 입력하고 **사진 저장 후 Gmail 열기**를 누릅니다. 같은 브라우저에서 로그인된 Gmail 작성창이 열립니다. 다운로드한 JPG를 첨부하고 **보내기**를 누릅니다.
 
 참고한 운영 흐름은 [모두의네컷 소개 글](https://m.blog.naver.com/cheeeeerry-/224403919610)에서 확인할 수 있습니다.
 
-## Gmail 직접 발송 설정
+## Gmail로 사진 보내기
 
-1. Google Cloud 프로젝트에서 **Gmail API**를 사용 설정합니다. OAuth 동의 화면을 구성하고 테스트 상태라면 사용할 Google 계정을 테스트 사용자로 추가합니다.
-2. **웹 애플리케이션** 유형의 OAuth 클라이언트를 만들고 승인된 JavaScript 원본에 앱의 원본 주소를 등록합니다. 예를 들어 앱 주소가 `https://example.github.io/ss4cut/`이면 `https://example.github.io`를 등록합니다.
-3. 부스 기기의 **관리자 → Gmail 직접 발송**에 클라이언트 ID를 저장합니다. `drive-config.js`에 이미 등록한 Google 웹 클라이언트 ID도 사용할 수 있습니다. 이 경우 해당 프로젝트에서 Gmail API와 발송 권한을 설정하세요.
+1. 포토부스를 사용하는 브라우저 프로필에서 Gmail에 로그인합니다.
+2. 네 컷 편집 화면에서 **이메일 전송**을 누르고 받는 주소를 입력합니다.
+3. **사진 저장 후 Gmail 열기**를 누릅니다. Gmail 작성창에 받는 주소와 제목이 들어갑니다.
+4. Gmail에서 다운로드한 `ss4cut-….jpg`를 클립 아이콘으로 첨부하고 **보내기**를 누릅니다.
 
-부스에 클라이언트 ID가 없으면 **사진 저장 후 Gmail 열기**를 사용할 수 있습니다. Gmail 작성창에 받는 주소가 입력되며 다운로드한 사진을 첨부한 뒤 Gmail에서 보내면 됩니다.
-
-[Gmail API 웹 앱 설정](https://developers.google.com/workspace/gmail/api/quickstart/js)
+[Gmail 파일 첨부 안내](https://support.google.com/mail/answer/6584?hl=ko)
 
 ## Google Drive 프레임 가져오기
 
@@ -82,4 +89,4 @@
 
 ## 공용 기기 운영
 
-촬영과 보정은 기기에서 처리합니다. Gmail로 전송하면 완성 JPEG와 받는 주소가 Google로 전달됩니다. 저장한 사진은 초기화 후에도 다운로드 폴더에 남으며 기기 설정에 따라 동기화될 수 있습니다.
+촬영과 보정은 기기에서 처리합니다. 이메일 전송을 선택하면 받는 주소가 Gmail 작성창에 전달되고 JPG는 기기에 저장됩니다. 저장한 사진은 부스를 초기화한 후에도 다운로드 폴더에 남으며 기기 설정에 따라 동기화될 수 있습니다.

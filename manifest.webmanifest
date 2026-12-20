@@ -1,0 +1,14 @@
+{
+  "name": "SS4CUT 포토부스",
+  "short_name": "SS4CUT",
+  "lang": "ko",
+  "start_url": "./?fullscreen=1",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#151619",
+  "theme_color": "#151619",
+  "icons": [
+    { "src": "assets/booth-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/booth-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

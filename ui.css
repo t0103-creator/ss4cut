@@ -20,8 +20,12 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--canvas); color: var(--ink); font: 500 16px/1.55 system-ui, 'Malgun Gothic', sans-serif; word-break: keep-all; }
 main { display: flex; flex-direction: column; gap: 16px; min-height: 100vh; min-height: 100dvh; max-width: 1400px; margin: auto; padding: 0 clamp(16px, 5vw, 64px); }
+@media (display-mode: fullscreen), (display-mode: standalone) {
+  main { padding-top: env(safe-area-inset-top); padding-right: max(clamp(16px, 5vw, 64px), env(safe-area-inset-right)); padding-bottom: env(safe-area-inset-bottom); padding-left: max(clamp(16px, 5vw, 64px), env(safe-area-inset-left)); }
+}
 header, footer, .row { display: flex; align-items: center; gap: 10px; }
 header { min-height: 74px; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 footer { min-height: 54px; justify-content: space-between; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; }
 .wordmark, h1 { font-family: var(--brand-font); font-weight: 900; line-height: 1; letter-spacing: -.055em; }
 .wordmark { font-size: 30px; }
