@@ -144,6 +144,6 @@ dialog button { width: 100%; margin-top: 8px; }
   @page postcardPortrait { size: 100mm 148mm; margin: 0; }
   body, main { display: block; padding: 0; margin: 0; min-height: 0; background: white; }
   main, dialog { display: none !important; }
-  #paper.ready { page: postcardLandscape; display: block; width: 148mm; height: 100mm; max-width: none; }
+  #paper.ready { page: postcardLandscape; display: block; width: 148mm; height: 100mm; max-width: none; print-color-adjust: exact; }
   #paper.ready.portrait { page: postcardPortrait; width: 100mm; height: 148mm; }
 }

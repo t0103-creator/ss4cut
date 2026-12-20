@@ -289,12 +289,17 @@ defaultFrames.forEach(({label,background},i)=>{
  button.dataset.frame=i
 })
 function exportPhoto(share, paper=false){
- let key=token
-  const source=paper?makePrintSheet():$('result')
-  source.toBlob(async blob=>{
+ const key=token
+ const source=paper?makePrintSheet():$('result')
+ source.toBlob(async blob=>{
  if(key!==token)return
  if(!blob){$('notice').textContent='저장할 수 없어요. 다시 시도해 주세요.';return}
-  let file=new File([blob],(paper?'cp1500-postcard-':'four-')+Date.now()+'.jpg',{type:'image/jpeg'})
+ if(paper){
+  try{blob=await setPostcardDensity(blob)}
+  catch{if(key===token)$('notice').textContent='인쇄용 JPG를 저장할 수 없어요. 다시 시도해 주세요.';return}
+  if(key!==token)return
+ }
+ const file=new File([blob],(paper?'cp1500-postcard-':'four-')+Date.now()+'.jpg',{type:'image/jpeg'})
  if(share){
  try{await navigator.share({files:[file]})}catch(e){if(key===token&&e.name!=='AbortError')$('notice').textContent='공유할 수 없어요. 사진 저장을 이용해 주세요.'}
  }else{
@@ -462,7 +467,7 @@ function drawCaption(c,left,right,baseline,titleSize,dateSize){
 }
 function updateLayoutChoice(){
  $('strip').setAttribute('aria-pressed',strip);$('grid').setAttribute('aria-pressed',!strip)
- $('printNote').textContent=(strip?'세로 엽서 100 × 148 mm':'가로 엽서 148 × 100 mm')+' · 네 컷 한 장'
+ $('printNote').textContent=(strip?'세로 엽서 100 × 148 mm':'가로 엽서 148 × 100 mm')+' · 무테 인쇄'
  for(const card of $('frameCards').querySelectorAll('[data-frame]')){
   card.querySelector('img').src=frameImages[strip?0:1][Number(card.dataset.frame)].src
  }
@@ -502,41 +507,22 @@ function makePrintSheet(){
  paper.width=strip?1200:1776;paper.height=strip?1776:1200
  paper.classList.toggle('portrait',strip)
  paper.classList.add('ready')
- const c=paper.getContext('2d')
- c.fillStyle='#fff';c.fillRect(0,0,paper.width,paper.height)
- if(strip){
-  const width=1128,height=Math.round(result.height*width/result.width)
-  c.drawImage(result,36,(paper.height-height)/2,width,height)
-  return paper
- }
- const margin=36,gap=12,captionHeight=60,edge=8
- const cellHeight=(paper.height-2*margin-gap-captionHeight)/2
- const photoHeight=cellHeight-2*edge,photoWidth=photoHeight*4/3
- const cellWidth=photoWidth+2*edge
- const left=(paper.width-2*cellWidth-gap)/2
- const cellsBottom=margin+2*cellHeight+gap
-
- c.fillStyle=activeFrameStyle().background
- c.fillRect(margin,margin,paper.width-2*margin,paper.height-2*margin)
-
- for(let i=0;i<4;i++){
-  const [x,y,w,h]=photoSlot(i)
-  const scale=photoHeight/h,pad=edge/scale
-  const targetX=left+(i%2)*(cellWidth+gap)
-  const targetY=margin+Math.floor(i/2)*(cellHeight+gap)
-  // Keep the complete 4:3 photo and its surrounding PNG artwork in each cell.
-  c.drawImage(result,x-pad,y-pad,w+2*pad,h+2*pad,targetX,targetY,cellWidth,cellHeight)
- }
- const artwork=activeFrameImage()
- if(artwork){
-  const footerTop=frameLayouts.landscape.footer
-  const footerHeight=artwork.height-footerTop
-  const scale=(captionHeight-8)/footerHeight
-  const width=artwork.width*scale
-  c.drawImage(artwork,0,footerTop,artwork.width,footerHeight,(paper.width-width)/2,cellsBottom+4,width,captionHeight-8)
- }
- drawCaption(c,left+edge,paper.width-left-edge,cellsBottom+43,42,28)
+ paper.getContext('2d').drawImage(result,0,0,paper.width,paper.height)
  return paper
+}
+async function setPostcardDensity(jpeg){
+ const header=new Uint8Array(await jpeg.slice(0,20).arrayBuffer())
+ if(header[0]!==0xff||header[1]!==0xd8)throw new Error('Expected a JPEG image')
+ // JFIF uses pixels per centimetre when units is 2. At 120 px/cm, 1200 × 1776 px is 100 × 148 mm.
+ const density=[2,0,120,0,120]
+ const jfifId=[0x4a,0x46,0x49,0x46,0]
+ if(header.length===20&&header[2]===0xff&&header[3]===0xe0&&
+    (header[4]*256+header[5])>=16&&jfifId.every((byte,i)=>header[i+6]===byte)){
+  header.set(density,13)
+  return new Blob([header,jpeg.slice(20)],{type:'image/jpeg'})
+ }
+ const segment=Uint8Array.from([0xff,0xe0,0,16,...jfifId,1,1,...density,0,0])
+ return new Blob([jpeg.slice(0,2),segment,jpeg.slice(2)],{type:'image/jpeg'})
 }
 function clearPrintSheet(){
  const paper=$('paper')

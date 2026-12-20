@@ -76,12 +76,12 @@
 
 인쇄에는 **엽서(Postcard) 100 × 148 mm 용지**를 사용합니다. RP-108은 이 규격의 호환 용지입니다.
 
-- **네 컷 한 장** · 세로형과 가로형 모두 선택한 네 장을 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래 순서로 한 번씩 배치합니다. 사진 주위의 PNG 장식과 선택한 보정을 인쇄용 배치에 반영합니다.
-- **CP1500 인쇄** · 인쇄 창에서 SELPHY CP1500, Postcard, 결과에 맞는 세로 또는 가로 방향, 배율 100% 또는 실제 크기를 선택하고 머리글과 바닥글을 끕니다.
-- **인쇄용 JPG 저장** · 같은 배치로 세로 1200 × 1776 또는 가로 1776 × 1200 JPEG를 받습니다. 브라우저에서 Postcard 용지를 선택할 수 없는 기기에서는 이 파일을 Canon SELPHY Photo Layout 또는 기기의 사진 인쇄 기능으로 열어 엽서 용지를 선택하세요.
+- **네 컷 한 장** · 선택한 프레임과 사진 네 장을 용지 끝까지 채웁니다. 가로형은 사진이나 장식이 잘리지 않도록 완성본의 가로·세로 비율을 엽서에 맞춥니다.
+- **CP1500 인쇄** · 인쇄 창에서 SELPHY CP1500, Postcard, 무테(Borderless), 결과에 맞는 세로 또는 가로 방향을 선택합니다. 배율은 100% 또는 실제 크기를 선택하고, 여백 옵션이 보이면 없음으로 설정하고 머리글과 바닥글을 끕니다.
+- **인쇄용 JPG 저장** · 세로 1200 × 1776 또는 가로 1776 × 1200 JPEG를 받습니다. 파일에는 엽서 실측 크기에 맞는 120픽셀/cm가 기록됩니다. 브라우저에서 엽서 무테 옵션을 고를 수 없으면 저장한 JPG를 Canon SELPHY Photo Layout에서 열고 엽서와 무테를 선택합니다.
 - **사진 저장** · 앱에서 선택한 세로형 또는 2×2 프레임 그대로 JPEG를 받습니다.
 
-[Canon CP1500 용지 및 인쇄 사양](https://my.canon/en/consumer/selphy-cp1500/black/specification?category=printing)
+[Canon CP1500 용지 사양](https://cam.start.canon/uk/P001/manual/html/UG-07_Reference_0070.html) · [Canon Windows 무테 인쇄 안내](https://cam.start.canon/en/P001/manual/html/UG-04_Print_PC_0050.html)
 
 글꼴 및 얼굴 감지 구성요소의 라이선스 파일은 `assets/` 안에 있습니다. [Montserrat](https://github.com/JulietaUla/Montserrat) · [MediaPipe Face Detector](https://developers.google.com/edge/mediapipe/solutions/vision/face_detector?tab=Web)
 
