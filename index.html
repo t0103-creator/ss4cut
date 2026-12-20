@@ -35,7 +35,7 @@
 <section id="camera" hidden><div class="screen"><video muted autoplay playsinline></video><canvas hidden id="demo" width="800" height="600"></canvas><div id="count"></div></div><div class="panel"><h2 id="status" aria-live="polite"></h2><div id="shots"></div><div class="row"><small id="timer"></small><button id="flip">카메라 전환</button><button id="mirror">좌우 반전</button></div><button id="snap" class="primary"></button><small id="hint"></small></div></section>
 <section id="finish" hidden>
  <div class="preview-stage">
-  <canvas id="result" width="1200" height="1130" aria-label="완성 미리보기"></canvas>
+  <canvas id="result" width="1200" height="1776" aria-label="완성 미리보기"></canvas>
   <canvas id="originalResult" hidden aria-label="보정 전 미리보기"></canvas>
  </div>
  <div class="panel">
@@ -269,7 +269,7 @@ function frameCard(label,preview,action){
 }
 function updateFrameCards(){
  for(const card of $('frameCards').children){
-  const selected=overlay?Boolean(driveFrameId&&card.dataset.driveId===driveFrameId):card.dataset.frame===String(frame)
+  const selected=overlay?Boolean(driveFrameId&&(card.dataset.driveId||card.dataset.packagedId)===driveFrameId):card.dataset.frame===String(frame)
   card.setAttribute('aria-pressed',selected)
  }
 }
@@ -279,6 +279,7 @@ const frameImages=[true,false].map(portrait=>defaultFrames.map(({file},i)=>{
  image.src=portrait?'assets/frames/portrait/'+file+'-portrait.png':'assets/frames/landscape/'+file+'-grid.png'
  return image
 }))
+const preparedFrames=new WeakMap()
 defaultFrames.forEach(({label,background},i)=>{
  const swatch=document.createElement('span')
  swatch.className='frame-swatch';swatch.style.setProperty('--frame-color',background)
@@ -289,6 +290,33 @@ defaultFrames.forEach(({label,background},i)=>{
  })
  button.dataset.frame=i
 })
+const rp108Frames={
+ 'ss4cut': ['black-editorial','dusty-hearts','blue-clouds','silver-contact','white-ticket','sepia-archive'],
+ 'chiikawa': ['lemon-party','blue-ticket','pink-ribbon','green-picnic','violet-stars','winter-friends'],
+ 'christmas': ['santa-picnic','holiday-lace','snow-globe','ginger-label','pine-noel','winter-confetti'],
+}
+for(const [collection,names] of Object.entries(rp108Frames)){
+ names.forEach((name,index)=>{
+  const id=collection+'/'+String(index+7).padStart(2,'0')+'-'+name+'-grid'
+  const preview=document.createElement('span')
+  preview.className='frame-swatch'
+  const image=document.createElement('img')
+  image.alt='';image.loading='lazy';image.src='assets/frames/rp108/'+id+'.png'
+  preview.append(image)
+  const button=frameCard(name.replaceAll('-',' '),preview,async()=>{
+   const key=++frameRequest
+   try{
+    await image.decode()
+    if(!isCurrentFrameRequest(key)||strip)return
+    overlay=image;frameLabel=name;driveFrameId=id;updateFrameStatus();render()
+   }catch{
+    if(isCurrentFrameRequest(key))$('guide').textContent='프레임을 열 수 없어요.'
+   }
+  })
+  button.dataset.packagedId=id
+  button.hidden=strip
+ })
+}
 function exportPhoto(share){
  const key=token
  $('result').toBlob(async blob=>{
@@ -432,26 +460,34 @@ async function startWithSettings(mode){
 $('start').onclick=()=>startWithSettings(false)
 $('tryout').onclick=()=>startWithSettings(true)
 
-function frameHeight(){return frameLayout(strip).height}
 function photoSlot(i){return frameSlot(strip,i)}
 function activeFrameStyle(){return overlay?importedFrameStyle:defaultFrames[frame]}
 function activeFrameImage(){
+ if(overlay)return overlay
  const image=frameImages[strip?0:1][frame]
- return overlay||(image.naturalWidth?image:null)
+ if(!image.naturalWidth)return null
+ const layout=frameLayout(strip)
+ if(image.naturalWidth===layout.width&&image.naturalHeight===layout.height)return image
+ if(!preparedFrames.has(image))preparedFrames.set(image,reflowLegacyFrame(image,strip))
+ return preparedFrames.get(image)
 }
 function draw(a,images,correction){
- a.width=1200;a.height=frameHeight();a.className=strip?'strip':'square'
+ const layout=frameLayout(strip)
+ a.width=layout.width;a.height=layout.height;a.className=strip?'strip':'square'
  const c=a.getContext('2d')
  c.fillStyle=activeFrameStyle().background;c.fillRect(0,0,a.width,a.height)
+ const artwork=activeFrameImage()
  images.forEach((image,i)=>{
-  const slot=photoSlot(i)
-  c.drawImage(image,...slot)
+  const slot=photoBounds(artwork,photoSlot(i),image,i)
+   const [x,y,width,height]=slot
+   const scale=Math.min(width/image.width,height/image.height)
+   const photoWidth=image.width*scale,photoHeight=image.height*scale
+   c.drawImage(image,x+(width-photoWidth)/2,y+(height-photoHeight)/2,photoWidth,photoHeight)
   if(correction)retouchSlot(c,slot,image,correction)
  })
- const artwork=activeFrameImage()
  if(artwork)c.drawImage(artwork,0,0)
  const left=strip?60:48
- drawCaption(c,left,1200-left,frameLayout(strip).caption,strip?70:62,strip?43:39)
+ drawCaption(c,left,layout.width-left,layout.caption,strip?70:62,strip?43:39)
 }
 function drawCaption(c,left,right,baseline,titleSize,dateSize){
  c.fillStyle=activeFrameStyle().ink
@@ -466,6 +502,7 @@ function updateLayoutChoice(){
  for(const card of $('frameCards').querySelectorAll('[data-frame]')){
   card.querySelector('img').src=frameImages[strip?0:1][Number(card.dataset.frame)].src
  }
+ for(const card of $('frameCards').querySelectorAll('[data-packaged-id]'))card.hidden=strip
  $('go').textContent=testing?'체험 시작':'카메라 열기'
 }
 $('strip').onclick=()=>{strip=true;updateLayoutChoice()}
@@ -499,10 +536,10 @@ for(const id of ['skin','light']){
 $('mirror').onclick=()=>{mirror=!mirror;video.style.transform=mirror?'scaleX(-1)':'none';if(testing)$('demo').style.transform=video.style.transform}
 function makePrintSheet(){
  const paper=$('paper'),result=$('result')
- paper.width=strip?1200:1776;paper.height=strip?1776:1200
+ paper.width=result.width;paper.height=result.height
  paper.classList.toggle('portrait',strip)
  paper.classList.add('ready')
- paper.getContext('2d').drawImage(result,0,0,paper.width,paper.height)
+ paper.getContext('2d').drawImage(result,0,0)
  return paper
 }
 function clearPrintSheet(){
@@ -594,7 +631,8 @@ async function readImage(file){
  try{img.src=url;await img.decode();return img}finally{URL.revokeObjectURL(url)}
 }
 function frameFormat(){
- return '투명 PNG · 1200 × '+frameHeight()+(strip?' (기존 세로 PNG는 2×2로 변환)':'')
+ const {width,height}=frameLayout(strip)
+ return '투명 PNG · '+width+' × '+height+' (기존 규격은 자동 변환)'
 }
 function updateFrameStatus(){
  $('removeFrame').hidden=!overlay
@@ -683,7 +721,8 @@ async function applyFrame(file,key,name=file.name,id=''){
  const im=await readImage(file)
  if(!isCurrentFrameRequest(key))return
  if(!matchesFrameLayout(im.naturalWidth,im.naturalHeight,strip))throw Error()
- overlay=im.naturalHeight===frameHeight()?im:reflowLegacyFrame(im)
+ const layout=frameLayout(strip)
+ overlay=im.naturalWidth===layout.width&&im.naturalHeight===layout.height?im:reflowLegacyFrame(im,strip)
  frameLabel=name||'';driveFrameId=id;updateFrameStatus();render()
 }
 function removeSelectedFrame(){
@@ -822,7 +861,8 @@ $('upload').onchange=async e=>{
 }
 
 $('template').onclick=()=>{
- const a=document.createElement('canvas');a.width=1200;a.height=frameHeight()
+ const a=document.createElement('canvas'),layout=frameLayout(strip)
+ a.width=layout.width;a.height=layout.height
  const c=a.getContext('2d');c.fillStyle=activeFrameStyle().background;c.fillRect(0,0,a.width,a.height)
  for(let i=0;i<4;i++)c.clearRect(...photoSlot(i))
  const link=document.createElement('a');link.href=a.toDataURL();link.download='frame-'+a.height+'.png';document.body.append(link);link.click();link.remove()
