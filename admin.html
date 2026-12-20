@@ -5,8 +5,10 @@
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <title>SS4CUT 관리자</title>
  <link rel="stylesheet" href="ui.css">
+ <script src="drive-config.js" defer></script>
  <script src="service-config.js" defer></script>
  <script src="service.js" defer></script>
+ <script src="gmail.js" defer></script>
  <script src="frame-layouts.js" defer></script>
  <script src="booth-folder.js" defer></script>
  <script src="admin.js" defer></script>
@@ -48,22 +50,20 @@
      <input id="driveFolderLink" type="text" maxlength="500" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…">
      <small id="driveFolderStatus" aria-live="polite"></small>
     </fieldset>
-    <fieldset class="edit-group" id="mailSettings" hidden>
-     <legend>이메일 발송</legend>
-     <small id="mailStatus" aria-live="polite"></small>
-     <label for="mailSender">발신 이메일</label>
-     <input id="mailSender" type="email" maxlength="254" placeholder="photos@example.com">
-     <label class="admin-option" id="mailOption"><input id="enableMail" type="checkbox"> 이 탭에서 이메일 발송 시작</label>
+    <fieldset class="edit-group">
+     <legend>Gmail 직접 발송</legend>
+     <label for="gmailClient">Google 웹 OAuth 클라이언트 ID</label>
+     <input id="gmailClient" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com">
+     <small>Gmail API가 활성화된 클라이언트 ID를 저장하면 Google 계정으로 직접 보낼 수 있어요. ID가 없으면 사진을 저장하고 Gmail 작성창을 열어요.</small>
     </fieldset>
     <button class="primary" type="submit">저장하고 부스로 돌아가기</button>
    </form>
    <form class="edit-group" id="serverSetup" hidden>
-    <strong>Drive 자동 목록 · 이메일 서버 연결</strong>
+    <strong>Drive 자동 목록 서버 연결</strong>
     <label for="workerUrl">SS4CUT Worker 주소</label>
     <input id="workerUrl" type="url" required placeholder="https://ss4cut-api.example.workers.dev">
     <button>서버 연결</button>
    </form>
-   <button id="disableMail" hidden>현재 이메일 발송 세션 종료</button>
    <button id="logout">관리자 로그아웃</button>
   </div>
   <p id="adminMessage" aria-live="polite"></p>

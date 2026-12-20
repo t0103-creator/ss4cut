@@ -54,15 +54,12 @@ function softenChannel(source, current, left, right, above, below, strength) {
  return current + ((a + b + c + d) / 4 - current) * strength * Math.max(0, 1 - edge / 38)
 }
 
-function retouchSlot(context, [x, y, width, height], photo, { skin, light, tone }, [cropX, cropY, cropWidth, cropHeight]) {
+function retouchSlot(context, [x, y, width, height], photo, { skin, light, tone }) {
  if (!skin && !light && tone === 'neutral') return
  const pixels = context.getImageData(x, y, width, height)
  const data = pixels.data
  const faces = detectedFaces.get(photo)?.map(([cx, cy, rx, ry]) => [
-  (cx * photo.width - cropX) * width / cropWidth,
-  (cy * photo.height - cropY) * height / cropHeight,
-  cropWidth / (rx * photo.width * width),
-  cropHeight / (ry * photo.height * height),
+  cx * width, cy * height, 1 / (rx * width), 1 / (ry * height),
  ])
  const smooth = skin / 100 * .72
  const exposure = light / 100 * .29

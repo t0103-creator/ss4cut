@@ -1,4 +1,3 @@
-const kioskTokenKey = 'ss4cut.email.kiosk'
 const localBoothKey = 'ss4cut.booth:' + new URL('./', location.href).pathname
 const localServiceKey = localBoothKey + ':server'
 const serviceUrl = (() => {

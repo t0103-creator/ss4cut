@@ -52,6 +52,7 @@ admin('forgetBoothFolder').onclick=event=>runAdmin(event.currentTarget,async()=>
 function fillSettings(settings) {
  admin('caption').value = settings.caption
  admin('delay').value = settings.delay
+ admin('gmailClient').value = gmailClientId()
 }
 
 function showLocalAdmin() {
@@ -66,7 +67,6 @@ function showLocalAdmin() {
  admin('adminPassword').maxLength = 12
  admin('pinSetup').hidden = !first
  admin('newPin').required = admin('confirmPin').required = first
- admin('mailSettings').hidden = true
  admin('driveSettings').hidden = true
  admin('serverSetup').hidden = false
  admin('logout').hidden = first
@@ -204,17 +204,6 @@ admin('login').onsubmit = event => {
   adminToken = result.token
   fillSettings(result.settings)
   setDriveFolderControls(result.drive)
-  const {providerReady=false,sender=''}=result.mail||{}
-  admin('mailSettings').hidden=false
-  admin('mailSender').value=sender
-  admin('enableMail').disabled=!providerReady
-  admin('mailStatus').textContent=!result.mail
-   ? 'Cloudflare Worker를 ZIP의 최신 worker.mjs로 업데이트해 주세요.'
-   : providerReady
-    ? 'Resend에서 인증한 발신 주소를 입력해 주세요.'
-    : 'Cloudflare Worker에 RESEND_API_KEY를 Secret으로 등록하면 이메일 발송을 시작할 수 있어요.'
-  admin('enableMail').checked = false
-  admin('disableMail').hidden = !result.emailActive
   revealControls(true)
   admin('caption').focus()
  })
@@ -227,16 +216,19 @@ admin('boothSettings').onsubmit = event => {
    caption: admin('caption').value.trim(),
    delay: Number(admin('delay').value),
   }
+  const gmailId=admin('gmailClient').value.trim()
+  if(gmailId&&!/^[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(gmailId)){
+   throw new Error('Google 웹 OAuth 클라이언트 ID를 확인해 주세요.')
+  }
   if (!serviceUrl) await saveLocal(settings)
   else {
-   const data = {...settings,startEmail:admin('enableMail').checked}
-   const sender=admin('mailSender').value.trim()
-   if(sender)data.sender=sender
+   const data = {...settings}
    const folder=requestedDriveFolder()
    if(folder&&folder!==savedDriveFolder)data.driveFolderId=folder
-   const { kioskToken } = await readService('/admin/settings', { method: 'PUT', token: adminToken, data })
-   if (kioskToken) sessionStorage.setItem(kioskTokenKey, kioskToken)
+   await readService('/admin/settings', { method: 'PUT', token: adminToken, data })
   }
+  if(gmailId)localStorage.setItem(gmailClientKey,gmailId)
+  else localStorage.removeItem(gmailClientKey)
   location.assign('./')
  })
 }
@@ -255,13 +247,6 @@ admin('serverSetup').onsubmit=event=>{
   location.reload()
  })
 }
-
-admin('disableMail').onclick = event => runAdmin(event.currentTarget, async () => {
- await readService('/admin/kiosk', { method: 'DELETE', token: adminToken })
- sessionStorage.removeItem(kioskTokenKey)
- admin('disableMail').hidden = true
- admin('adminMessage').textContent = '이메일 발송을 종료했습니다.'
-})
 
 admin('logout').onclick = event => runAdmin(event.currentTarget, async () => {
  if (!serviceUrl) {

@@ -1,8 +1,8 @@
 # SS4CUT 서버 배포
 
-GitHub Pages는 화면을 제공합니다. 이 Worker는 Drive 폴더 목록, 관리자 로그인과 설정, 이메일 발송을 담당합니다. 기존 Google Picker도 사용할 수 있으므로 Pages의 `drive-config.js`는 유지합니다.
+GitHub Pages는 화면을 제공합니다. 이 Worker는 Drive 폴더 목록과 관리자 로그인 및 공유 설정을 담당합니다. 기존 Google Picker도 사용할 수 있으므로 Pages의 `drive-config.js`는 유지합니다.
 
-한 대의 부스에서 문구와 촬영 간격만 관리한다면 Worker 설치는 필요하지 않습니다. `service-config.js`의 서버 주소를 비워 두고 GitHub Pages의 **관리자**를 열어 기기용 PIN을 등록하세요. 나중에 Worker를 연결하려면 관리자 화면의 **Drive 자동 목록 · 이메일 서버 연결**에 Worker 주소를 입력할 수 있습니다. 이 방법은 주소를 현재 브라우저에 저장합니다.
+한 대의 부스에서 문구와 촬영 간격만 관리한다면 Worker 설치는 필요하지 않습니다. `service-config.js`의 서버 주소를 비워 두고 GitHub Pages의 **관리자**를 열어 기기용 PIN을 등록하세요. 나중에 Worker를 연결하려면 관리자 화면의 **Drive 자동 목록 서버 연결**에 Worker 주소를 입력합니다. 이 방법은 주소를 현재 브라우저에 저장합니다.
 
 PC의 파일 탐색기에 있는 Drive 폴더를 사용한다면 **관리자 → 이 PC의 프레임 폴더**에서 연결할 수 있습니다. 자세한 순서는 [웹앱 README](../README.md#간편-연결)를 확인하세요.
 
@@ -46,10 +46,4 @@ PC의 파일 탐색기에 있는 Drive 폴더를 사용한다면 **관리자 →
 
 ### 이메일 발신
 
-1. Resend에서 발신 도메인의 DNS 인증을 완료하고 발송 권한이 있는 API 키를 만듭니다.
-2. Worker에 API 키를 `RESEND_API_KEY` **Secret**으로 등록합니다.
-3. 부스 기기에서 관리자로 로그인하고 **이메일 발송 → 발신 이메일**에 인증한 도메인의 주소를 입력합니다. 이전에 `MAIL_FROM`을 설정했다면 그 주소가 기본값으로 표시됩니다. **이 탭에서 이메일 발송 시작**을 체크하고 **저장하고 부스로 돌아가기**를 누릅니다. 최대 8시간 동안 같은 탭에서 발송할 수 있습니다. 재시작하면 이전 발송 세션이 끝납니다. 행사 종료 시 관리자의 **현재 이메일 발송 세션 종료**를 누릅니다.
-
-[Resend 도메인 설정](https://resend.com/docs/dashboard/domains/introduction) · [이메일 발송 API](https://resend.com/docs/api-reference/emails/send-email)
-
-관리자 비밀번호, 서비스 계정 JSON, Resend 키는 Worker의 Secret으로 보관합니다. 서버는 전송을 요청한 사진과 받는 주소를 이메일 서비스에 전달합니다. 발송 접수와 수신 상태는 Resend 대시보드에서 확인할 수 있습니다. 발송은 부스 탭당 분당 6회, 주소당 시간당 5회, 전체 하루 150회로 제한합니다.
+현재 부스는 Gmail API로 직접 발송합니다. 설정 방법은 [Gmail 직접 발송 설정](../README.md#gmail-직접-발송-설정)을 참고하세요. 이전 버전의 부스는 이 Worker의 Resend 발송 기능을 계속 사용할 수 있습니다.

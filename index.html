@@ -26,7 +26,7 @@
  <div class="capture-actions"><button id="go" class="primary">카메라 열기</button><button id="load">사진 4~6장 불러오기</button><input type="file" multiple accept="image/*" id="upload"></div>
 </section>
 <section id="pick" hidden><div id="gallery"></div><div class="panel"><h2 id="pickTitle"></h2><p>원하는 순서로 네 장을 눌러 주세요. 다시 누르면 선택이 풀려요.</p><button id="make" class="primary">네 컷 만들기</button><button id="allAgain">처음부터 다시 촬영</button></div></section>
-<section id="camera" hidden><div class="screen"><video muted autoplay playsinline></video><canvas hidden id="demo" width="800" height="600"></canvas><div id="cropGuide" aria-hidden="true" hidden></div><div id="count"></div></div><div class="panel"><h2 id="status" aria-live="polite"></h2><div id="shots"></div><div class="row"><small id="timer"></small><button id="flip">카메라 전환</button><button id="mirror">좌우 반전</button></div><button id="snap" class="primary"></button><small id="hint"></small></div></section>
+<section id="camera" hidden><div class="screen"><video muted autoplay playsinline></video><canvas hidden id="demo" width="800" height="600"></canvas><div id="count"></div></div><div class="panel"><h2 id="status" aria-live="polite"></h2><div id="shots"></div><div class="row"><small id="timer"></small><button id="flip">카메라 전환</button><button id="mirror">좌우 반전</button></div><button id="snap" class="primary"></button><small id="hint"></small></div></section>
 <section id="finish" hidden>
  <div class="preview-stage">
   <canvas id="result" width="1200" height="1130" aria-label="완성 미리보기"></canvas>
@@ -66,8 +66,8 @@
  <form id="emailForm">
   <label for="recipient">받는 이메일</label>
   <input id="recipient" type="email" maxlength="254" autocomplete="off" required autofocus>
-  <small>전송을 누르면 완성 사진이 입력한 주소로 전달돼요.</small>
-  <button id="sendEmail" type="submit" class="primary">전송</button>
+  <small id="emailHelp"></small>
+  <button id="sendEmail" type="submit" class="primary"></button>
  </form>
  <p id="emailStatus" aria-live="polite"></p>
  <button id="closeEmail">닫기</button>
@@ -77,6 +77,7 @@
 <script src="drive-config.js"></script>
 <script src="service-config.js"></script>
 <script src="service.js"></script>
+<script src="gmail.js"></script>
 <script src="frame-layouts.js"></script>
 <script src="booth-folder.js"></script>
 <script src="retouch.js"></script>
@@ -152,7 +153,7 @@ function touch(){clearTimeout(idle);if($('home').hidden)idle=setTimeout(reset,12
 document.addEventListener('pointerdown',touch);document.addEventListener('keydown',touch)
 function stop(){token++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null}
 function reset(){
- stop();closeDrivePicker();document.querySelectorAll('dialog[open]').forEach(d=>d.close())
+ stop();closeDrivePicker();closeEmailDialog();document.querySelectorAll('dialog[open]').forEach(d=>d.close())
   photos=[];chosen=[];uploaded=false;overlay=null;frameLabel='';driveFrameId='';mirror=true;$('gallery').replaceChildren();clearPrintSheet();selectRetouchPreset('natural');showComparison(false);$('originalResult').width=1;selected=-1;frame=0;facing='user';$('shots').replaceChildren()
  $('result').width=2400;$('count').textContent='';$('notice').textContent='';page('home')
 }
@@ -189,10 +190,11 @@ async function openCamera(){
 function capture(i){
  if(testing){cartoon($('demo'),i%4);return examples[i%4]}
  if(!video.videoWidth||video.paused||stream.getVideoTracks()[0].muted)throw Error()
- let a=document.createElement('canvas');a.width=1200;a.height=900
- let c=a.getContext('2d'),w=video.videoWidth,h=video.videoHeight,k=Math.max(1200/w,900/h)
- if(mirror){c.translate(1200,0);c.scale(-1,1)}
- c.drawImage(video,(1200-w*k)/2,(900-h*k)/2,w*k,h*k);return a
+ const a=document.createElement('canvas')
+ a.width=video.videoWidth;a.height=video.videoHeight
+ const c=a.getContext('2d')
+ if(mirror){c.translate(a.width,0);c.scale(-1,1)}
+ c.drawImage(video,0,0);return a
 }
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 $('snap').onclick=async()=>{
@@ -271,61 +273,81 @@ function exportPhoto(share, paper=false){
 }
 $('save').onclick=()=>exportPhoto(false);$('share').onclick=()=>exportPhoto(true)
 function closeEmailDialog(){
+ emailDraft?.controller.abort()
  emailDraft=null
  $('emailForm').reset()
  if($('emailDialog').open)$('emailDialog').close()
 }
-function emailKioskToken(){
- try{return sessionStorage.getItem(kioskTokenKey)}
- catch{return null}
+function showGmailDraftMode(){
+ $('emailHelp').textContent='사진을 저장하고 Gmail 작성창을 열어요. 저장한 사진을 첨부한 뒤 Gmail에서 보내세요.'
+ $('sendEmail').textContent='사진 저장 후 Gmail 열기'
+ $('sendEmail').disabled=false
 }
-$('email').onclick=()=>{
- if(!serviceUrl){
-  $('notice').textContent='이메일 서버가 연결되지 않았어요. 첫 화면의 관리자에서 서버 주소를 연결해 주세요.'
-  return
- }
- if(!emailKioskToken()){
-  $('notice').textContent='관리자 → 이메일 발송에서 발신 주소를 저장하고 이 탭의 발송을 시작해 주세요.'
-  return
- }
- emailDraft={requestId:crypto.randomUUID(),key:token,encoded:null,recipient:''}
+$('email').onclick=async()=>{
+ if($('finish').hidden||$('emailDialog').open)return
+ const clientId=gmailClientId()
+ const draft={clientId:'',controller:new AbortController()}
+ emailDraft=draft
  $('emailStatus').textContent=''
  $('emailForm').reset()
- $('sendEmail').disabled=false
+ $('closeEmail').disabled=false
+ showGmailDraftMode()
  $('emailDialog').showModal()
+ if(!clientId)return
+ $('sendEmail').disabled=true
+ $('emailStatus').textContent='Google 계정 연결을 준비하는 중…'
+ try{
+  await loadGoogleIdentity()
+  if(emailDraft!==draft)return
+  draft.clientId=clientId
+  $('emailHelp').textContent='Google에서 발신 계정을 선택하면 완성 사진을 첨부해 보냅니다.'
+  $('sendEmail').textContent='Gmail로 전송'
+  $('emailStatus').textContent=''
+ }catch{
+  if(emailDraft===draft)$('emailStatus').textContent='Google 계정 연결을 열 수 없어요. Gmail 작성창을 이용할 수 있어요.'
+ }finally{
+  if(emailDraft===draft)$('sendEmail').disabled=false
+ }
 }
 $('closeEmail').onclick=closeEmailDialog
-$('emailDialog').oncancel=event=>{event.preventDefault();closeEmailDialog()}
+$('emailDialog').oncancel=event=>{
+ event.preventDefault()
+ if(!$('closeEmail').disabled)closeEmailDialog()
+}
 $('emailForm').onsubmit=async event=>{
  event.preventDefault()
- const draft=emailDraft,recipient=$('recipient').value.trim(),access=emailKioskToken()
- if(!draft||!access||$('sendEmail').disabled)return
- if(draft.recipient&&draft.recipient!==recipient)draft.requestId=crypto.randomUUID()
- draft.recipient=recipient
+ const draft=emailDraft,recipient=$('recipient').value.trim()
+ if(!draft||$('sendEmail').disabled)return
+ if(!validEmailAddress(recipient)){
+  $('emailStatus').textContent='받는 이메일 주소를 확인해 주세요.'
+  return
+ }
+ if(!draft.clientId){
+  const compose=new URL('https://mail.google.com/mail/')
+  compose.search=new URLSearchParams({view:'cm',fs:'1',to:recipient,su:'SS4CUT photo'})
+  window.open(compose.href,'_blank','noopener,noreferrer')
+  exportPhoto(false)
+  $('emailStatus').textContent='Gmail 창에서 내려받은 사진을 첨부하고 보내기를 눌러 주세요.'
+  return
+ }
  $('sendEmail').disabled=true
- $('emailStatus').textContent='이메일을 보내는 중…'
+ $('emailStatus').textContent='Google에서 발신 계정을 선택해 주세요.'
  try{
-  if(!draft.encoded){
-   const blob=await new Promise(resolve=>$('result').toBlob(resolve,'image/jpeg',.9))
-   if(!blob||blob.size>4_000_000)throw new Error('이메일용 사진을 만들 수 없어요. 사진 저장을 이용해 주세요.')
-   draft.encoded=await new Promise((resolve,reject)=>{
-    const reader=new FileReader()
-    reader.onload=()=>resolve(reader.result.split(',')[1])
-    reader.onerror=()=>reject(new Error('사진을 읽을 수 없어요.'))
-    reader.readAsDataURL(blob)
-   })
-  }
-  if(draft!==emailDraft||draft.key!==token)return
-  await readService('/email',{
-   method:'POST',token:access,data:{to:recipient,jpg:draft.encoded,requestId:draft.requestId}
-  })
+  const signal=draft.controller.signal
+  const access=await authorizeGmail(draft.clientId,signal)
+  if(draft!==emailDraft)return
+  $('closeEmail').disabled=true
+  $('emailStatus').textContent='Gmail로 이메일을 보내는 중…'
+  const blob=await new Promise(resolve=>$('result').toBlob(resolve,'image/jpeg',.9))
+  if(draft!==emailDraft)return
+  await sendGmail(access,recipient,await jpegAttachment(blob),signal)
   if(draft!==emailDraft)return
   closeEmailDialog()
-  $('notice').textContent='이메일 발송이 접수됐어요. 받은편지함을 확인해 주세요.'
+  $('notice').textContent='Gmail에서 사진을 보냈어요. 받은편지함을 확인해 주세요.'
  }catch(error){
   if(draft===emailDraft)$('emailStatus').textContent=error.message
  }finally{
-  if(draft===emailDraft)$('sendEmail').disabled=false
+  if(draft===emailDraft)$('sendEmail').disabled=$('closeEmail').disabled=false
  }
 }
 $('retry').onclick=()=>{selected=0;openCamera()}
@@ -367,11 +389,6 @@ $('tryout').onclick=()=>startWithSettings(true)
 
 function frameHeight(){return frameLayout(strip).height}
 function photoSlot(i){return frameSlot(strip,i)}
-function sourceCrop(image,width,height){
- const scale=Math.max(width/image.width,height/image.height)
- const cropWidth=width/scale,cropHeight=height/scale
- return [(image.width-cropWidth)/2,(image.height-cropHeight)/2,cropWidth,cropHeight]
-}
 function activeFrameStyle(){return overlay?importedFrameStyle:defaultFrames[frame]}
 function activeFrameImage(){
  const image=frameImages[strip?0:1][frame]
@@ -383,9 +400,8 @@ function draw(a,images,correction){
  c.fillStyle=activeFrameStyle().background;c.fillRect(0,0,a.width,a.height)
  images.forEach((image,i)=>{
   const slot=photoSlot(i)
-  const crop=sourceCrop(image,slot[2],slot[3])
-  c.drawImage(image,...crop,...slot)
-  if(correction)retouchSlot(c,slot,image,correction,crop)
+  c.drawImage(image,...slot)
+  if(correction)retouchSlot(c,slot,image,correction)
  })
  const artwork=activeFrameImage()
  if(artwork)c.drawImage(artwork,0,0)
@@ -401,7 +417,6 @@ function drawCaption(c,left,right,baseline,titleSize,dateSize){
 }
 function updateLayoutChoice(){
  $('strip').setAttribute('aria-pressed',strip);$('grid').setAttribute('aria-pressed',!strip)
- $('cropGuide').hidden=!strip
  $('printNote').textContent=(strip?'세로 엽서 100 × 148 mm':'가로 엽서 148 × 100 mm')+' · 네 컷 한 장'
  for(const card of $('frameCards').querySelectorAll('[data-frame]')){
   card.querySelector('img').src=frameImages[strip?0:1][Number(card.dataset.frame)].src
@@ -491,7 +506,7 @@ function pick(){
  page('pick');$('gallery').replaceChildren()
  photos.forEach((photo,i)=>{
  let b=document.createElement('button'),a=document.createElement('canvas');a.width=360;a.height=270
- a.getContext('2d').drawImage(photo,...sourceCrop(photo,360,270),0,0,360,270)
+ a.getContext('2d').drawImage(photo,0,0,360,270)
  b.style.backgroundImage='url('+a.toDataURL('image/jpeg')+')'
  b.setAttribute('aria-label',(i+1)+'번 사진')
  const orderBadge=document.createElement('span');b.append(orderBadge)
@@ -639,6 +654,12 @@ $('png').onchange=async e=>{
 const driveConfig=window.PHOTO_BOOTH_DRIVE
 const driveConfigured=Boolean(driveConfig?.clientId&&driveConfig.apiKey&&driveConfig.projectNumber)
 let driveClient,driveLoading,activePicker,driveAuthFailed
+let googleIdentityLoading
+function loadGoogleIdentity(){
+ googleIdentityLoading??=loadGoogleScript('https://accounts.google.com/gsi/client',()=>Boolean(window.google?.accounts?.oauth2))
+  .catch(error=>{googleIdentityLoading=null;throw error})
+ return googleIdentityLoading
+}
 function loadGoogleScript(src,isAvailable){
  if(isAvailable())return Promise.resolve()
  return new Promise((resolve,reject)=>{
@@ -646,7 +667,7 @@ function loadGoogleScript(src,isAvailable){
   const failure=()=>{clearTimeout(timeout);script.remove();reject(Error('Google script unavailable'))}
   const timeout=setTimeout(failure,10000)
   script.src=src
-  script.onload=()=>{clearTimeout(timeout);resolve()}
+  script.onload=()=>{if(!isAvailable()){failure();return}clearTimeout(timeout);resolve()}
   script.onerror=failure
   document.head.append(script)
  })
@@ -657,7 +678,7 @@ async function prepareDrivePicker(){
  $('drive').textContent='Google Drive 준비 중…'
  driveLoading=Promise.all([
   loadGoogleScript('https://apis.google.com/js/api.js',()=>Boolean(window.gapi)),
-  loadGoogleScript('https://accounts.google.com/gsi/client',()=>Boolean(window.google?.accounts?.oauth2))
+  loadGoogleIdentity()
  ]).then(()=>new Promise((resolve,reject)=>{
   gapi.load('picker',{callback:resolve,onerror:reject,timeout:10000,ontimeout:reject})
  }))
